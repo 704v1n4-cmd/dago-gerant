@@ -5,7 +5,7 @@
    Hors ligne : affiche les dernières données reçues.
    ===================================================================== */
 "use strict";
-const APP_VERSION="3.37 · 27/11";
+const APP_VERSION="3.38 · 03/12";
 const $=(s,r)=>(r||document).querySelector(s),$$=(s,r)=>[...(r||document).querySelectorAll(s)];
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmtN=n=>Math.round(Number(n)||0).toLocaleString("fr-FR").replace(/ | /g," ");
@@ -141,7 +141,7 @@ function cumul(){/* courbe du cumul des ventes du mois face à l'objectif (répa
  <text x="0" y="${Hh+16}" class="ctx">1</text><text x="${X(15)}" y="${Hh+16}" text-anchor="middle" class="ctx">15</text><text x="${W}" y="${Hh+16}" text-anchor="end" class="ctx">${nd}</text></svg>
  <div class="leg2"><span><i class="la"></i>Ventes cumulées · ${fmtN(c)}</span><span><i class="lt"></i>Rythme objectif</span></div></section>`}
 function vMois(){const m=E.mois,maxJ=Math.max(1,...m.parJour.map(x=>x[1]));
- return`<button class="b2 ghost full pdfb" id="pdfm">${ic('<path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14"/>')}Télécharger le tableau de bord (PDF)</button><button class="b2 ghost full pdfb" id="csvx">${ic('<path d="M4 4h16v16H4zM4 10h16M10 4v16"/>')}Exporter toutes les ventes (Excel)</button><section class="card" aria-label="Résultat du mois"><div class="ht"><button class="tap in2" data-sh="mres"><div class="l2">Résultat estimé</div><div class="big">${m.marge==null?"—":fmtN(m.marge-m.charges)} <small>Ar</small></div></button>${tag(m.motos+" moto"+(m.motos>1?"s":""),"g")}</div>
+ const MS=[E.mois.m,...Object.keys(E.moisHist||{}).sort().reverse()];return`<div class="pdfsel"><label for="pdfmo">Mois du PDF</label><select id="pdfmo">${MS.map(k=>`<option value="${k}">${(x=>x[0].toUpperCase()+x.slice(1))(new Date(+k.slice(0,4),+k.slice(5)-1,15).toLocaleDateString("fr-FR",{month:"long",year:"numeric"}))}</option>`).join("")}</select></div><button class="b2 ghost full pdfb" id="pdfm">${ic('<path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14"/>')}Télécharger le tableau de bord (PDF)</button><button class="b2 ghost full pdfb" id="csvx">${ic('<path d="M4 4h16v16H4zM4 10h16M10 4v16"/>')}Exporter toutes les ventes (Excel)</button><section class="card" aria-label="Résultat du mois"><div class="ht"><button class="tap in2" data-sh="mres"><div class="l2">Résultat estimé</div><div class="big">${m.marge==null?"—":fmtN(m.marge-m.charges)} <small>Ar</small></div></button>${tag(m.motos+" moto"+(m.motos>1?"s":""),"g")}</div>
  <div class="c3"><button data-sh="mca"><small>Chiffre d'affaires</small><b>${fmtN(m.ca)}</b></button><button data-sh="mmarge"><small>Marge</small><b>${m.marge==null?"—":fmtN(m.marge)}</b></button><button data-sh="mcharges"><small>Charges</small><b>${fmtN(m.charges)}</b></button></div>
  ${m.couv?`<div class="s" style="margin-top:8px">Coût d'achat connu pour ${m.couv} % des ventes.</div>`:""}${m.anciennes?`<div class="s" style="margin-top:4px">Hors anciennes dettes : ${fmtN(m.anciennes)} Ar.</div>`:""}${m.achatsStock?`<div class="s" style="margin-top:4px">Achats de stock payés ce mois : ${fmtN(m.achatsStock)} Ar (sortie d'argent, pas une charge).</div>`:""}</section>
  
@@ -464,7 +464,7 @@ async function catDetail(cat,k){const T=cat;openSheet(T,`<p class="mute">Chargem
  <p class="s">D'après la sauvegarde en ligne de ${new Date(B.ts).toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"})}. Touchez une ligne pour la modifier ou l'annuler.</p>`);
  const byId=Object.fromEntries(O.map(o=>[o.id,o]));$$("[data-eop]").forEach(b=>b.onclick=()=>{const o=byId[b.dataset.eop];if(o)editOp({id:o.id,lib:o.libelle,m:+o.montant,mode:o.mode,cat:o.cat,tiers:o.tiers||"",obs:o.obs||"",type:o.type})})}
 /* ---------- 3.27 : tableau de bord du mois en PDF (impression du navigateur → Enregistrer en PDF) ---------- */
-function dashPdf(){const m=E.mois,[y,mo]=m.m.split("-").map(Number),mois=new Date(y,mo-1,15).toLocaleDateString("fr-FR",{month:"long",year:"numeric"}),O=objMois?objMois():{};
+function dashPdf(){const sel=($("#pdfmo")||{}).value,m=(sel&&E.moisHist&&E.moisHist[sel])||E.mois,[y,mo]=m.m.split("-").map(Number),mois=new Date(y,mo-1,15).toLocaleDateString("fr-FR",{month:"long",year:"numeric"}),O=objMois?objMois():{};
  const N=v=>fmtN(Math.round(+v||0)),res=m.marge==null?null:m.marge-m.charges;
  const HC=/^Achat de stock|^Retraits des associ|^Dépenses camion/,ch=m.depCat.filter(([c])=>!HC.test(c));
  const hb=(L,col)=>{const mx=Math.max(1,...L.map(x=>x[1]));return L.map(([c,v])=>`<div class="r"><span>${esc(c)}</span><i><u style="width:${Math.max(1,v*100/mx)}%;background:${col}"></u></i><b>${N(v)}</b></div>`).join("")};
