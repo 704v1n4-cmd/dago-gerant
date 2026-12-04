@@ -5,7 +5,7 @@
    Hors ligne : affiche les dernières données reçues.
    ===================================================================== */
 "use strict";
-const APP_VERSION="3.44 · 04/12";
+const APP_VERSION="3.45 · 04/12";
 const $=(s,r)=>(r||document).querySelector(s),$$=(s,r)=>[...(r||document).querySelectorAll(s)];
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmtN=n=>Math.round(Number(n)||0).toLocaleString("fr-FR").replace(/ | /g," ");
@@ -552,7 +552,7 @@ function csvSheet(){const t=E.jour.date,mo=t.slice(0,8)+"01",pm=(()=>{const d=ne
 /* 3.44 : PDF d'une date à une date (d'après la sauvegarde en ligne) */
 function pdfSheet(){const t=E.jour.date,mo=t.slice(0,8)+"01";
  openSheet("Télécharger le tableau de bord (PDF)",`<div class="card list"><button class="lr tap" id="pdfmm"><span>Mois choisi</span><b>${esc(($("#pdfmo")||{}).selectedOptions?.[0]?.text||"ce mois")}</b></button></div>
- <div class="rng"><label>Du<input type="date" id="pr1" value="${mo}" max="${t}"></label><label>Au<input type="date" id="pr2" value="${t}" max="${t}"></label></div><button class="b2 yes full" id="prok">PDF de cette période</button><p class="s">Pour une période libre, la marge n'est pas calculée (coûts d'achat non disponibles sur le téléphone) : ventes, encaissements et dépenses uniquement.</p>`);
+ <div class="rng"><label>Du<input type="date" id="pr1" value="${mo}" max="${t}"></label><label>Au<input type="date" id="pr2" value="${t}" max="${t}"></label></div><button class="b2 yes full" id="prok">PDF de cette période</button><p class="s">${E.margeJours?"Marge et résultat calculés d'après les coûts d'achat connus de la caisse.":"La marge s'affichera quand la caisse aura installé sa mise à jour 3.36."}</p>`);
  $("#pdfmm").onclick=()=>{closeSheet();dashPdf()};
  $("#prok").onclick=async()=>{const a=$("#pr1").value,z=$("#pr2").value;if(!a||!z||a>z){toast("Vérifiez les dates");return}toast("Préparation du PDF…",4000);
   let B;try{B=await loadBK(true)}catch(e){toast("Sauvegarde en ligne illisible",4000);return}
@@ -561,6 +561,7 @@ function pdfSheet(){const t=E.jour.date,mo=t.slice(0,8)+"01";
   const HC=/^Achat de stock|^Retraits des associ|^Dépenses camion/,days=[];for(let d=new Date(a+"T12:00");d<=new Date(z+"T12:00");d.setDate(d.getDate()+1))days.push(d.toISOString().slice(0,10));
   const sc=(r)=>sum(S.filter(o=>r.test(o.cat||"")));
   const mods={};V.forEach(o=>(o.motos||[]).forEach(x=>{const n=typeof x==="string"?x:(x.nom||x.modele||"Moto");mods[n]=(mods[n]||0)+1}));
-  dashPdf({m:a.slice(0,7),label:"du "+fd(a)+"/"+a.slice(0,4)+" au "+fd(z)+"/"+z.slice(0,4),ca:sum(V),marge:null,charges:sum(S.filter(o=>!HC.test(o.cat||""))),motos:V.reduce((t,o)=>t+(o.motos||[]).length,0),
+  const MJ=E.margeJours||null,mj=MJ?days.reduce((t,d)=>{const x=MJ[d];if(x){t.mg+=x[0];t.cv+=x[1];t.ca+=x[2]}return t},{mg:0,cv:0,ca:0}):null;
+  dashPdf({m:a.slice(0,7),label:"du "+fd(a)+"/"+a.slice(0,4)+" au "+fd(z)+"/"+z.slice(0,4),ca:sum(V),marge:mj&&mj.cv?mj.mg:null,couv:mj&&mj.ca?Math.round(mj.cv*100/mj.ca):0,charges:sum(S.filter(o=>!HC.test(o.cat||""))),motos:V.reduce((t,o)=>t+(o.motos||[]).length,0),
    parJour:days.map(d=>[days.length>31?d.slice(5).split("-").reverse().join("/"):d.slice(8),sum(V.filter(o=>o.date===d))]).filter(([,v],i)=>days.length<=62||v),
    parCat:by(V,o=>o.cat),depCat:by(S,o=>o.cat),achatsStock:sc(/^Achat de stock/),retraits:sc(/^Retraits des associ/),camion:sc(/^Dépenses camion/),modeles:Object.entries(mods).sort((p,q)=>q[1]-p[1])})}}
