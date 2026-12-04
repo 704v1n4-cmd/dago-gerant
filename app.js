@@ -5,7 +5,7 @@
    Hors ligne : affiche les dernières données reçues.
    ===================================================================== */
 "use strict";
-const APP_VERSION="3.43 · 04/12";
+const APP_VERSION="3.44 · 04/12";
 const $=(s,r)=>(r||document).querySelector(s),$$=(s,r)=>[...(r||document).querySelectorAll(s)];
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmtN=n=>Math.round(Number(n)||0).toLocaleString("fr-FR").replace(/ | /g," ");
@@ -431,7 +431,7 @@ async function openSearch(){openSheet("Rechercher",`<label class="fl" style="mar
  catch(e){if($("#sinfo"))$("#sinfo").innerHTML=`<span class="red">${navigator.onLine?"Aucune sauvegarde en ligne trouvée : la caisse du PC doit être connectée au moins une fois.":"Pas d'internet : la recherche a besoin d'une connexion."}</span>`}}
 function bind(){const nb=$("#notifon");if(nb)nb.onclick=()=>Notification.requestPermission().then(p=>{toast(p==="granted"?"Notifications activées":"Notifications refusées : à autoriser dans les réglages du téléphone");render()});const mg=$("#msg"),sm=$("#sendm");if(mg&&sm)mg.oninput=()=>{const ok=!!mg.value.trim();sm.disabled=!ok;sm.classList.toggle("yes",ok);sm.classList.toggle("ghost",!ok)};const db=$("#dayb");if(db)db.onclick=()=>{const t=new Date(E.jour.date+"T12:00"),iso=n=>{const d=new Date(t);d.setDate(d.getDate()-n);return d.toISOString().slice(0,10)};
  openSheet("Voir un autre jour",`<div class="card list"><button class="lr tap" data-dv="${iso(1)}"><span>Hier</span><b>${fd(iso(1))}</b></button><button class="lr tap" data-dv="${iso(2)}"><span>Avant-hier</span><b>${fd(iso(2))}</b></button></div><label class="dayin">Autre date<input type="date" id="dayp" max="${E.jour.date}"></label>`);
- $$("[data-dv]").forEach(b=>b.onclick=()=>dayView(b.dataset.dv));const dp=$("#dayp");if(dp)dp.onchange=()=>{if(dp.value)dayView(dp.value)}};const z0=$("#show0");if(z0)z0.onclick=()=>{window.SHOW0=true;render()};$$("[data-mdl]").forEach(b=>b.onclick=()=>modelDetail(b.dataset.mdl));$$("[data-cat]").forEach(b=>b.onclick=()=>catDetail(b.dataset.cat,b.dataset.ck));const pd=$("#pdfm");if(pd)pd.onclick=dashPdf;const cx=$("#csvx");if(cx)cx.onclick=csvSheet;$$("[data-xop]").forEach(b=>b.onclick=async()=>{const o=OPS.find(x=>x.cid===b.dataset.xop);if(!o)return;const r=await ask("Annuler « "+o.lib+" » ("+fmtN(o.m)+" Ar) ? La caisse l'enregistrera comme annulée, avec votre motif.","Annuler l'opération","Motif de l'annulation (obligatoire)");if(!r)return;await sendCmd({type:"annulation",id:"o_t"+o.cid,motif:r===true?"":r});o.annule=true;localStorage.setItem("dg_ops",JSON.stringify(OPS));render();toast(navigator.onLine?"Annulation envoyée à la caisse":"Annulation enregistrée : elle partira au retour du réseau",3500)});if(TAB==="dettes"&&DF==="payees")fillPayees();$$("[data-day]").forEach(b=>b.onclick=()=>dayDetail(b.dataset.day));$$("[data-op]").forEach(b=>b.onclick=()=>opForm(b.dataset.op));$$("[data-go]").forEach(b=>b.onclick=()=>{TAB=b.dataset.go;render()});
+ $$("[data-dv]").forEach(b=>b.onclick=()=>dayView(b.dataset.dv));const dp=$("#dayp");if(dp)dp.onchange=()=>{if(dp.value)dayView(dp.value)}};const z0=$("#show0");if(z0)z0.onclick=()=>{window.SHOW0=true;render()};$$("[data-mdl]").forEach(b=>b.onclick=()=>modelDetail(b.dataset.mdl));$$("[data-cat]").forEach(b=>b.onclick=()=>catDetail(b.dataset.cat,b.dataset.ck));const pd=$("#pdfm");if(pd)pd.onclick=pdfSheet;const cx=$("#csvx");if(cx)cx.onclick=csvSheet;$$("[data-xop]").forEach(b=>b.onclick=async()=>{const o=OPS.find(x=>x.cid===b.dataset.xop);if(!o)return;const r=await ask("Annuler « "+o.lib+" » ("+fmtN(o.m)+" Ar) ? La caisse l'enregistrera comme annulée, avec votre motif.","Annuler l'opération","Motif de l'annulation (obligatoire)");if(!r)return;await sendCmd({type:"annulation",id:"o_t"+o.cid,motif:r===true?"":r});o.annule=true;localStorage.setItem("dg_ops",JSON.stringify(OPS));render();toast(navigator.onLine?"Annulation envoyée à la caisse":"Annulation enregistrée : elle partira au retour du réseau",3500)});if(TAB==="dettes"&&DF==="payees")fillPayees();$$("[data-day]").forEach(b=>b.onclick=()=>dayDetail(b.dataset.day));$$("[data-op]").forEach(b=>b.onclick=()=>opForm(b.dataset.op));$$("[data-go]").forEach(b=>b.onclick=()=>{TAB=b.dataset.go;render()});
  $$("[data-acc]").forEach(b=>b.onclick=()=>decide(b.dataset.acc,"accepte"));$$("[data-ref]").forEach(b=>b.onclick=()=>decide(b.dataset.ref,"refuse"));
  const s=$("#sendm");if(s)s.onclick=async()=>{const t=$("#msg").value.trim();if(t.length<2)return;await sendCmd({type:"message",texte:t});$("#msg").value="";toast(navigator.onLine?"Message envoyé":"Message enregistré : envoyé dès le retour du réseau")};
  $$("#app [data-sh]").forEach(b=>b.onclick=()=>showSheet(b.dataset.sh));$$("#app [data-tk]").forEach(b=>b.onclick=()=>showTicket(b.dataset.tk));
@@ -470,13 +470,13 @@ async function catDetail(cat,k){const T=cat;openSheet(T,`<p class="mute">Chargem
  <p class="s">D'après la sauvegarde en ligne de ${new Date(B.ts).toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"})}. Touchez une ligne pour la modifier ou l'annuler.</p>`);
  const byId=Object.fromEntries(O.map(o=>[o.id,o]));$$("[data-eop]").forEach(b=>b.onclick=()=>{const o=byId[b.dataset.eop];if(o)editOp({id:o.id,lib:o.libelle,m:+o.montant,mode:o.mode,cat:o.cat,tiers:o.tiers||"",obs:o.obs||"",type:o.type})})}
 /* ---------- 3.27 : tableau de bord du mois en PDF (impression du navigateur → Enregistrer en PDF) ---------- */
-function dashPdf(){const sel=($("#pdfmo")||{}).value,m=(sel&&E.moisHist&&E.moisHist[sel])||E.mois,[y,mo]=m.m.split("-").map(Number),mois=new Date(y,mo-1,15).toLocaleDateString("fr-FR",{month:"long",year:"numeric"}),O=objMois?objMois():{};
+function dashPdf(R){R=R&&R.parJour?R:null;const sel=($("#pdfmo")||{}).value,m=R||(sel&&E.moisHist&&E.moisHist[sel])||E.mois,[y,mo]=m.m.split("-").map(Number),mois=R?R.label:new Date(y,mo-1,15).toLocaleDateString("fr-FR",{month:"long",year:"numeric"}),O=R?{}:(objMois?objMois():{});
  const N=v=>fmtN(Math.round(+v||0)),res=m.marge==null?null:m.marge-m.charges;
  const HC=/^Achat de stock|^Retraits des associ|^Dépenses camion/,ch=m.depCat.filter(([c])=>!HC.test(c));
  const hb=(L,col)=>{const mx=Math.max(1,...L.map(x=>x[1]));return L.map(([c,v])=>`<div class="r"><span>${esc(c)}</span><i><u style="width:${Math.max(1,v*100/mx)}%;background:${col}"></u></i><b>${N(v)}</b></div>`).join("")};
  const PJ=m.parJour,mxJ=Math.max(1,...PJ.map(x=>x[1])),W=680,H=170,bw=W/Math.max(PJ.length,1);
  const jours=`<svg viewBox="0 0 ${W} ${H+34}" width="100%">${PJ.map(([d,v],i)=>{const h=Math.max(1,v/mxJ*H);return`<rect x="${i*bw+bw*.15}" y="${H-h+16}" width="${bw*.7}" height="${h}" rx="3" fill="#18181b"/><text x="${i*bw+bw/2}" y="${H-h+12}" font-size="9" text-anchor="middle" fill="#3f3f46">${(v/1e6).toFixed(1).replace(".",",")}</text><text x="${i*bw+bw/2}" y="${H+30}" font-size="9" text-anchor="middle" fill="#71717a">${d}</text>`}).join("")}</svg>`;
- const nd=new Date(y,mo,0).getDate();let c=0;const pts=PJ.map(([d,v])=>{c+=v;return[+d,c]}),mxC=Math.max(c,O.ca||0,1);
+ const nd=R?Math.max(PJ.length,1):new Date(y,mo,0).getDate();let c=0;const pts=PJ.map(([d,v],i)=>{c+=v;return[R?i+1:+d,c]}),mxC=Math.max(c,O.ca||0,1);
  const cum=`<svg viewBox="0 0 ${W} ${H+24}" width="100%"><line x1="0" y1="${H}" x2="${W}" y2="${H}" stroke="#d4d4d8"/>${O.ca?`<line x1="0" y1="${H}" x2="${W}" y2="${H-O.ca/mxC*H}" stroke="#a1a1aa" stroke-dasharray="5 5"/><text x="${W-4}" y="${H-O.ca/mxC*H-6}" font-size="10" text-anchor="end" fill="#71717a">Objectif ${N(O.ca)}</text>`:""}<polyline fill="none" stroke="#3fa30f" stroke-width="3" points="0,${H} ${pts.map(([d,v])=>`${d/nd*W},${H-v/mxC*H}`).join(" ")}"/><text x="0" y="${H+18}" font-size="10" fill="#71717a">1</text><text x="${W}" y="${H+18}" font-size="10" text-anchor="end" fill="#71717a">${nd}</text></svg>`;
  const D=(E.dettes&&E.dettes.liste||[]).slice().sort((a,b)=>b.reste-a.reste),S=Object.entries(E.soldes||{});
  const mod=(m.modeles||[]).slice(0,8);
@@ -490,7 +490,7 @@ function dashPdf(){const sel=($("#pdfmo")||{}).value,m=(sel&&E.moisHist&&E.moisH
  ${mod.length?`<section><h2>Motos les plus vendues</h2>${hb(mod.map(x=>Array.isArray(x)?x:[x.modele||x.nom,x.n||x.q||0]),"#18181b")}</section>`:""}
  <footer>Chiffres de la caisse du ${new Date(E.maj).toLocaleString("fr-FR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"})}. Résultat estimé = marge sur les ventes − charges de la boutique (achats de stock, retraits des associés et camion exclus).</footer></div>`;
  let P=$("#printzone");if(!P){P=document.createElement("div");P.id="printzone";document.body.appendChild(P)}P.innerHTML=html;
- pdfSave(P,"Tableau-de-bord-Dago-"+m.m+".pdf")}
+ pdfSave(P,"Tableau-de-bord-Dago-"+(R?R.label.replace(/[^0-9]+/g,"-").replace(/^-|-$/g,""):m.m)+".pdf")}
 function loadJs(src){return new Promise((ok,ko)=>{if(document.querySelector('script[src="'+src+'"]'))return ok();const s=document.createElement("script");s.src=src;s.onload=ok;s.onerror=()=>ko(new Error("chargement "+src));document.head.appendChild(s)})}
 async function pdfSave(P,name){toast("Préparation du PDF…",6000);
  try{await loadJs("lib-h2c.js");await loadJs("lib-jspdf.js");P.classList.add("gen");await new Promise(r=>setTimeout(r,250));
@@ -548,3 +548,19 @@ function csvSheet(){const t=E.jour.date,mo=t.slice(0,8)+"01",pm=(()=>{const d=ne
  <div class="rng"><label>Du<input type="date" id="rg1" value="${mo}" max="${t}"></label><label>Au<input type="date" id="rg2" value="${t}" max="${t}"></label></div><button class="b2 yes full" id="rgok">Télécharger cette période</button><p class="s">Fichier CSV, s'ouvre dans Excel. Ventes, dépenses, dettes et transferts de la période, d'après la sauvegarde en ligne.</p>`);
  $$("[data-rg]").forEach(b=>b.onclick=()=>{const[a,z]=b.dataset.rg.split("|");exportCsv(a,z)});
  $("#rgok").onclick=()=>{const a=$("#rg1").value,z=$("#rg2").value;if(a&&z&&a>z){toast("La date de début est après la date de fin");return}exportCsv(a,z)}}
+
+/* 3.44 : PDF d'une date à une date (d'après la sauvegarde en ligne) */
+function pdfSheet(){const t=E.jour.date,mo=t.slice(0,8)+"01";
+ openSheet("Télécharger le tableau de bord (PDF)",`<div class="card list"><button class="lr tap" id="pdfmm"><span>Mois choisi</span><b>${esc(($("#pdfmo")||{}).selectedOptions?.[0]?.text||"ce mois")}</b></button></div>
+ <div class="rng"><label>Du<input type="date" id="pr1" value="${mo}" max="${t}"></label><label>Au<input type="date" id="pr2" value="${t}" max="${t}"></label></div><button class="b2 yes full" id="prok">PDF de cette période</button><p class="s">Pour une période libre, la marge n'est pas calculée (coûts d'achat non disponibles sur le téléphone) : ventes, encaissements et dépenses uniquement.</p>`);
+ $("#pdfmm").onclick=()=>{closeSheet();dashPdf()};
+ $("#prok").onclick=async()=>{const a=$("#pr1").value,z=$("#pr2").value;if(!a||!z||a>z){toast("Vérifiez les dates");return}toast("Préparation du PDF…",4000);
+  let B;try{B=await loadBK(true)}catch(e){toast("Sauvegarde en ligne illisible",4000);return}
+  const O=B.ops.map(x=>x.o).filter(o=>!o.annule&&!o.ajustement&&o.date>=a&&o.date<=z&&!String(o.cat||"").startsWith("Transfert")),NV=/^Règlement dette|^Avance/;
+  const V=O.filter(o=>o.type==="E"&&!NV.test(o.cat||"")),S=O.filter(o=>o.type==="S"),sum=A=>A.reduce((t,o)=>t+(+o.montant||0),0),by=(A,k)=>Object.entries(A.reduce((x,o)=>{const kk=k(o)||"Autre";x[kk]=(x[kk]||0)+(+o.montant||0);return x},{})).sort((p,q)=>q[1]-p[1]);
+  const HC=/^Achat de stock|^Retraits des associ|^Dépenses camion/,days=[];for(let d=new Date(a+"T12:00");d<=new Date(z+"T12:00");d.setDate(d.getDate()+1))days.push(d.toISOString().slice(0,10));
+  const sc=(r)=>sum(S.filter(o=>r.test(o.cat||"")));
+  const mods={};V.forEach(o=>(o.motos||[]).forEach(x=>{const n=typeof x==="string"?x:(x.nom||x.modele||"Moto");mods[n]=(mods[n]||0)+1}));
+  dashPdf({m:a.slice(0,7),label:"du "+fd(a)+"/"+a.slice(0,4)+" au "+fd(z)+"/"+z.slice(0,4),ca:sum(V),marge:null,charges:sum(S.filter(o=>!HC.test(o.cat||""))),motos:V.reduce((t,o)=>t+(o.motos||[]).length,0),
+   parJour:days.map(d=>[days.length>31?d.slice(5).split("-").reverse().join("/"):d.slice(8),sum(V.filter(o=>o.date===d))]).filter(([,v],i)=>days.length<=62||v),
+   parCat:by(V,o=>o.cat),depCat:by(S,o=>o.cat),achatsStock:sc(/^Achat de stock/),retraits:sc(/^Retraits des associ/),camion:sc(/^Dépenses camion/),modeles:Object.entries(mods).sort((p,q)=>q[1]-p[1])})}}
