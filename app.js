@@ -5,7 +5,7 @@
    Hors ligne : affiche les dernières données reçues.
    ===================================================================== */
 "use strict";
-const APP_VERSION="3.45 · 04/12";
+const APP_VERSION="3.46 · 10/12";
 const $=(s,r)=>(r||document).querySelector(s),$$=(s,r)=>[...(r||document).querySelectorAll(s)];
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmtN=n=>Math.round(Number(n)||0).toLocaleString("fr-FR").replace(/ | /g," ");
@@ -206,12 +206,14 @@ function opForm(k){if(k==="banque")return bankForm();const L=E.listes||{modes:Ob
   <label class="fl">${k==="sortie"?"Bénéficiaire":"De la part de"}<input id="o_t" maxlength="80"></label>`}
  <label class="fl">Montant (Ar)<input id="o_a" inputmode="decimal" placeholder="Ex. 2 500 000 ou 2,5M"></label>
  <label class="fl">Libellé${k==="sortie"||k==="entree"?" (obligatoire)":""}<input id="o_l" maxlength="200" placeholder="${k==="depot"?"Ex. versement BNI":k==="retrait"?"Ex. retrait pour paiement fournisseur":"Ex. loyer novembre"}"></label>
- <label class="fl">Réf. (bordereau, reçu…)<input id="o_r" maxlength="80"></label>
+ ${k==="entree"?`<label class="fl" id="o_mmw" style="display:none">Numéro qui a reçu (obligatoire)<input id="o_mmn" inputmode="tel" maxlength="20" placeholder="034 00 000 00"></label>`:""}<label class="fl"><span id="o_rl">Réf. (bordereau, reçu…)</span><input id="o_r" maxlength="80"></label>
  <div id="o_err" class="red sm" role="alert"></div><button class="b2 yes full" id="o_ok">Envoyer à la caisse</button>`);
+ {const om=$("#o_m"),w=$("#o_mmw"),rl=$("#o_rl");if(om&&w){const f=()=>{const mm=/mvola|orange/i.test(om.value);w.style.display=mm?"":"none";rl.textContent=mm?"Référence de la transaction (obligatoire)":"Réf. (bordereau, reçu…)"};om.onchange=f;f()}}
  $("#o_ok").onclick=async()=>{const a=parseAmt($("#o_a").value),lib=$("#o_l").value.trim(),err=t=>{$("#o_err").textContent=t};
   if(!(a>0))return err("Montant invalide.");
   let c;if(tr){const x=$("#o_de").value,y=$("#o_vers").value;if(x===y)return err("Choisissez deux modes différents.");c={type:"operation",genre:"transfert",de:x,vers:y,montant:a,libelle:lib,ref:$("#o_r").value.trim()}}
-  else{if(lib.length<3)return err("Précisez le libellé.");c={type:"operation",genre:k==="sortie"?"sortie":"entree",cat:$("#o_c").value,mode:$("#o_m").value,montant:a,libelle:lib,tiers:$("#o_t").value.trim(),ref:$("#o_r").value.trim()}}
+  else{if(lib.length<3)return err("Précisez le libellé.");c={type:"operation",genre:k==="sortie"?"sortie":"entree",cat:$("#o_c").value,mode:$("#o_m").value,montant:a,libelle:lib,tiers:$("#o_t").value.trim(),ref:$("#o_r").value.trim()};
+   if(k==="entree"&&/mvola|orange/i.test(c.mode)){const n=($("#o_mmn").value||"").replace(/\D/g,"");if(n.length<9)return err("Indiquez le numéro qui a reçu l'argent.");if(c.ref.length<4)return err("Indiquez la référence de la transaction.");c.mmNum=n;c.mmRef=c.ref}}
   const txt=tr?`${c.de} → ${c.vers}`:`${c.cat} · ${c.mode}`;
   if(!(await ask(`${title} : ${fmtN(a)} Ar (${txt}). Confirmer ?`,"Envoyer")))return;
   const cid=await sendCmd(c);OPS.push({cid,ts:Date.now(),lib:(lib||title)+" · "+txt,m:a});localStorage.setItem("dg_ops",JSON.stringify(OPS));closeSheet();render();
@@ -272,7 +274,7 @@ const SHEETS={
 };
 function showSheet(k){const f=SHEETS[k];if(!f||!E)return;const[t,h,ops]=f();if(ops){if(ops.length&&ops[0].id)opsSheet(t,h,ops);else openSheet(t,h+`<div class="card list">${ops.map(o=>row(esc(o.lib),"−"+fmtN(o.m),"","red")).join("")||`<p class="mute pad">—</p>`}</div>`);return}openSheet(t,h);bindSheetTickets()}
 function showTicket(i){const t=E.jour.tickets[+i];if(!t)return;
- const head=`${tot("Total",fmtN(t.tot)+" Ar")}<div class="card list" style="margin-top:8px">${row("Heure",t.h)}${row("Client",esc(t.tiers||"client comptoir"))}${row("Paiement",esc(t.modes||"—"))}${t.par?row("Caissier",esc(t.par)):""}</div>${tkTags(t)?`<p style="margin:10px 0 0">${tkTags(t)}</p>`:""}${t.sousMin?`<button class="b2 ghost full" data-go="valider">Voir les ventes à valider</button>`:""}<h3 class="sh-s">Lignes du ticket</h3>`;
+ const head=`${tot("Total",fmtN(t.tot)+" Ar")}<div class="card list" style="margin-top:8px">${row("Heure",t.h)}${row("Client",esc(t.tiers||"client comptoir"))}${row("Paiement",esc(t.modes||"—"))}${t.mm?row("Mobile Money",`<span style="font-size:13px">${esc(t.mm)}</span>`):""}${t.par?row("Caissier",esc(t.par)):""}</div>${tkTags(t)?`<p style="margin:10px 0 0">${tkTags(t)}</p>`:""}${t.sousMin?`<button class="b2 ghost full" data-go="valider">Voir les ventes à valider</button>`:""}<h3 class="sh-s">Lignes du ticket</h3>`;
  const ops=t.annule?[]:(t.lignes||[]).map(l=>({id:l.id,lib:l.lib,m:l.m,mode:l.mode,cat:l.cat,tiers:l.tiers,type:"E"}));
  if(!ops.length){openSheet(t.n?"Ticket n° "+t.n:"Ticket",head+`<div class="card list"><div class="li"><span class="grow"><b>${esc(t.lib)}</b></span><b>${fmtN(t.tot)}</b></div></div>${t.credit?`<p class="s">Vente à crédit : modifiable sur le PC (page Clients).</p>`:t.annule?"":`<div class="note sm" style="margin-top:8px">Pour modifier depuis le téléphone, mettez à jour la caisse du PC (version 2.2).</div>`}`);return}
  opsSheet(t.n?"Ticket n° "+t.n:"Ticket",head,ops)}
@@ -524,11 +526,11 @@ async function dayView(d){const T="Journée du "+fd(d)+"/"+d.slice(0,4);if(d===E
  const O=B.ops.map(x=>x.o).filter(o=>o.date===d&&!o.annule&&!o.ajustement&&!String(o.cat||"").startsWith("Transfert"));
  const En=O.filter(o=>o.type==="E"),Sx=O.filter(o=>o.type==="S"),NV=/^Règlement dette|^Avance/;
  const V=En.filter(o=>!NV.test(o.cat||"")),sum=A=>A.reduce((t,o)=>t+(+o.montant||0),0),motos=V.reduce((t,o)=>t+(o.motos||[]).length,0);
- const G={};V.forEach(o=>{const k=o.ticket?"t"+o.ticket:o.id;(G[k]=G[k]||{n:o.ticket,ts:o.ts,L:[],tot:0,tiers:o.tiers||"",modes:new Set()}).L.push(o.libelle);G[k].tot+=+o.montant||0;G[k].modes.add(o.mode||"")});
+ const G={};V.forEach(o=>{const k=o.ticket?"t"+o.ticket:o.id;(G[k]=G[k]||{n:o.ticket,ts:o.ts,L:[],tot:0,tiers:o.tiers||"",modes:new Set(),mm:new Set()}).L.push(o.libelle);if(o.mmRef)G[k].mm.add(o.mode+" n° "+o.mmNum+" · réf. "+o.mmRef);G[k].tot+=+o.montant||0;G[k].modes.add(o.mode||"")});
  const TK=Object.values(G).sort((a,b)=>(b.ts||0)-(a.ts||0)),cl=(B.clotures||[]).filter(c=>c.date===d).sort((a,b)=>b.ts-a.ts)[0];
  const hm=t=>t?new Date(t).toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"}):"";
  openSheet(T,`<div class="kg"><div class="kb"><span class="l">Ventes</span><b>${fmtN(sum(V))}</b><small>${motos} moto(s) · ${TK.length} ticket(s)</small></div><div class="kb"><span class="l">Encaissé</span><b>${fmtN(sum(En))}</b><small>dont dettes : ${fmtN(sum(En.filter(o=>NV.test(o.cat||""))))}</small></div><div class="kb"><span class="l">Dépenses</span><b class="red">${sum(Sx)?"−":""}${fmtN(sum(Sx))}</b><small>${Sx.length} opération(s)</small></div><div class="kb"><span class="l">Clôture</span><b>${cl?"Faite":"—"}</b><small>${cl?"écart "+fmtN(cl.ecart||0)+" Ar":"pas de clôture"}</small></div></div>
- <h3 class="h3s">Tickets</h3><div class="card list">${TK.map(t=>`<div class="lr"><span>${t.n?"n° "+t.n+" · ":""}${esc(t.L.join(" + ").slice(0,120))}<small class="mute" style="display:block;font-size:12.5px">${hm(t.ts)}${t.tiers?" · "+esc(t.tiers):""} · ${esc([...t.modes].filter(Boolean).join(" + "))}</small></span><b>${fmtN(t.tot)}</b></div>`).join("")||`<div class="lr"><span class="mute">Aucune vente</span></div>`}</div>
+ <h3 class="h3s">Tickets</h3><div class="card list">${TK.map(t=>`<div class="lr"><span>${t.n?"n° "+t.n+" · ":""}${esc(t.L.join(" + ").slice(0,120))}<small class="mute" style="display:block;font-size:12.5px">${hm(t.ts)}${t.tiers?" · "+esc(t.tiers):""} · ${esc([...t.modes].filter(Boolean).join(" + "))}${t.mm.size?`<br>${esc([...t.mm].join(" ; "))}`:""}</small></span><b>${fmtN(t.tot)}</b></div>`).join("")||`<div class="lr"><span class="mute">Aucune vente</span></div>`}</div>
  <h3 class="h3s">Dépenses</h3><div class="card list">${Sx.map(o=>`<div class="lr"><span>${esc(o.libelle)}<small class="mute" style="display:block;font-size:12.5px">${esc(o.cat||"")}${o.tiers?" · "+esc(o.tiers):""} · ${esc(o.mode||"")}</small></span><b class="red">−${fmtN(o.montant)}</b></div>`).join("")||`<div class="lr"><span class="mute">Aucune dépense</span></div>`}</div>
  <p class="s">D'après la sauvegarde en ligne de ${new Date(B.ts).toLocaleString("fr-FR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"})}. Les ventes faites après cette heure n'apparaissent pas encore.</p>`)}
 
