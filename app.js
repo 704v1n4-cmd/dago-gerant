@@ -5,7 +5,7 @@
    Hors ligne : affiche les dernières données reçues.
    ===================================================================== */
 "use strict";
-const APP_VERSION="3.52 · 11/12";
+const APP_VERSION="3.53 · 11/12";
 const $=(s,r)=>(r||document).querySelector(s),$$=(s,r)=>[...(r||document).querySelectorAll(s)];
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmtN=n=>Math.round(Number(n)||0).toLocaleString("fr-FR").replace(/ | /g," ");
@@ -52,7 +52,7 @@ const ic=p=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-w
 const PEN='<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m14 6 4 4"/>';const SRCH='<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>';const CLOCK='<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',BOX='<path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/>';const WARN='<path d="M12 3 2 20h20L12 3z"/><path d="M12 10v4M12 17.5v.5"/>',CHEV='<path d="m9 6 6 6-6 6"/>',MSG='<path d="M21 12a8.5 8.5 0 0 1-12.6 7.4L3 21l1.6-5.2A8.5 8.5 0 1 1 21 12z"/>';
 let DF="tout";
 function pending(){return E?E.validations.filter(v=>!SENT[v.cle]):[]}
-function render(){if(!USER)return;window.DG_BOOT&&(DG_BOOT.ok=true);const sy=$(".body")?$(".body").scrollTop:0;
+function render(){if(!USER)return;setTimeout(()=>flushQ(),50);window.DG_BOOT&&(DG_BOOT.ok=true);const sy=$(".body")?$(".body").scrollTop:0;
  if(!E){const on=navigator.onLine;$("#app").innerHTML=`<div class="boot3"><img class="bi" src="icon-512.png" alt="Dago Moto Shop">
  <div class="bw"><h1 class="bh">Bonjour,<br><span>Dago.</span></h1>
  ${on?`<div class="bbar" aria-hidden="true"><i></i></div><p class="btt">Vos chiffres arrivent…</p>`:`<p class="btt">Pas de connexion</p>`}
@@ -151,12 +151,18 @@ function statsMod(L,n){const st=L.reduce((s,x)=>s+(x.st||0),0),val=L.reduce((s,x
 let STK=(()=>{try{return JSON.parse(localStorage.getItem("dg_stk")||"{}")}catch(e){return{}}})(),ART=(()=>{try{return JSON.parse(localStorage.getItem("dg_art")||"[]")}catch(e){return[]}})();
 let EDT=(()=>{try{return JSON.parse(localStorage.getItem("dg_edt")||"{}")}catch(e){return{}}})();
 function skSave(){localStorage.setItem("dg_edt",JSON.stringify(EDT));localStorage.setItem("dg_stk",JSON.stringify(STK));localStorage.setItem("dg_art",JSON.stringify(ART))}
-function skMerged(){const S=E.stockMod;if(!S)return null;const o={};let ch=false;Object.entries(S).forEach(([n,v])=>{o[n]=v.slice();const id=v[3]||"nom:"+n,p=STK[id]||STK["nom:"+n];if(p){if(v[0]===p.q||Date.now()-p.ts>36e5*48){delete STK[id];ch=true}else o[n][0]=p.q}});
- ART=ART.filter(a=>{if(S[a.nom]||Date.now()-a.ts>36e5*48){ch=true;return false}if(a.cat==="Scooter")o[a.nom]=[a.qte,a.cout,a.annonce,null,1];return true});Object.entries(EDT).forEach(([k,e])=>{const exp=Date.now()-e.ts>36e5*48;if(e.del){if(o[e.old]&&!exp)delete o[e.old];else{delete EDT[k];ch=true}}else if(S[e.nom]||!S[e.old]||exp){delete EDT[k];ch=true}else if(o[e.old]){o[e.nom]=o[e.old];o[e.nom][5]=1;delete o[e.old]}});if(ch)skSave();return o}
+const pcOK=()=>{const v=String(E&&E.version||"0").split(".").map(Number);return v[0]>3||(v[0]===3&&(v[1]||0)>=43)};
+const tgtOf=id=>id.startsWith("nom:")?{nom:id.slice(4)}:{id};
+let FLUSH=0;async function flushQ(){if(FLUSH||!pcOK()||!navigator.onLine)return;FLUSH=1;let ch=false;const V=E.version;
+ try{for(const[id,p]of Object.entries(STK))if(p.sentV!==V&&!p.okV){await sendCmd({type:"stock",...tgtOf(id),qte:p.q,motif:p.motif||"Correction depuis le téléphone"});p.okV=V;p.sentV=V;ch=true}
+ for(const[id,e]of Object.entries(EDT))if(!e.okV){await sendCmd(e.del?{type:"supprimer",...tgtOf(id)}:{type:"renommer",...tgtOf(id),nouveau:e.nom});e.okV=V;ch=true}
+ for(const a of ART)if(!a.okV){const{ts,okV,...c}=a;await sendCmd(c);a.okV=V;ch=true}}finally{FLUSH=0;if(ch){skSave();toast("Modifications de stock envoyées à la caisse",3000)}}}
+function skMerged(){const S=E.stockMod;if(!S)return null;const o={};let ch=false;Object.entries(S).forEach(([n,v])=>{o[n]=v.slice();const id=v[3]||"nom:"+n,p=STK[id]||STK["nom:"+n];if(p){if(v[0]===p.q||Date.now()-p.ts>36e5*168){delete STK[id];ch=true}else o[n][0]=p.q}});
+ ART=ART.filter(a=>{if(S[a.nom]||Date.now()-a.ts>36e5*168){ch=true;return false}if(a.cat==="Scooter")o[a.nom]=[a.qte,a.cout,a.annonce,null,1];return true});Object.entries(EDT).forEach(([k,e])=>{const exp=Date.now()-e.ts>36e5*168;if(e.del){if(o[e.old]&&!exp)delete o[e.old];else{delete EDT[k];ch=true}}else if(S[e.nom]||!S[e.old]||exp){delete EDT[k];ch=true}else if(o[e.old]){o[e.nom]=o[e.old];o[e.nom][5]=1;delete o[e.old]}});if(ch)skSave();return o}
 function stockSheet(f){const S=E.stockMod||{},M=skMerged()||{},q0=f||"";const L=Object.entries(M).sort((a,b)=>a[0].localeCompare(b[0],"fr"));
  openSheet("Stock des scooters",`<p class="s" style="margin:0 0 10px">Corrigez le stock réel (ex. scooters déjà là avant l'arrivage). La caisse l'enregistre comme un inventaire, avec votre motif.</p>
  <input id="sk_q" class="skq" type="search" placeholder="Chercher un modèle" value="${esc(q0)}" aria-label="Chercher un modèle">
- <div id="sk_l" class="card list" style="margin-top:10px">${L.map(([n,v])=>{const id=v[3]||(v[4]?null:"nom:"+n),pend=v[4]||v[5]||(id&&STK[id]);return`<div class="skr" data-n="${esc(n.toLowerCase())}"><span class="grow">${id&&!v[5]?`<button class="skn" data-ed="${esc(id)}" data-nm="${esc(n)}" aria-label="Renommer ou supprimer ${esc(n)}"><b>${esc(n)}</b>${ic('<path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>')}</button>`:`<b>${esc(n)}</b>`}${pend?`<small class="amb">en attente de la caisse</small>`:`<small class="mute">caisse : ${S[n]?S[n][0]:0}</small>`}</span>
+ <div id="sk_l" class="card list" style="margin-top:10px">${L.map(([n,v])=>{const id=v[3]||(v[4]?null:"nom:"+n),pend=v[4]||v[5]||(id&&STK[id]);return`<div class="skr" data-n="${esc(n.toLowerCase())}"><span class="grow">${id&&!v[5]?`<button class="skn" data-ed="${esc(id)}" data-nm="${esc(n)}" aria-label="Renommer ou supprimer ${esc(n)}"><b>${esc(n)}</b>${ic('<path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>')}</button>`:`<b>${esc(n)}</b>`}${pend?`<small class="amb">${pcOK()?"en attente de la caisse":"gardé sur le téléphone"}</small>`:`<small class="mute">caisse : ${S[n]?S[n][0]:0}</small>`}</span>
   ${id?`<span class="stp"><button data-sk="-1" aria-label="Retirer 1">−</button><input data-id="${esc(id)}" data-o="${v[0]}" value="${v[0]}" inputmode="numeric" aria-label="Stock ${esc(n)}"><button data-sk="1" aria-label="Ajouter 1">+</button></span>`:`<b>${v[0]}</b>`}</div>`}).join("")||`<p class="mute pad">Aucun scooter dans la caisse.</p>`}</div>
  <label class="fl" style="margin-top:12px">Motif<select id="sk_m"><option>Stock d'avant l'arrivage</option><option>Inventaire (comptage)</option><option>Erreur de saisie</option><option>Scooter abîmé / retiré</option></select></label>
  <div id="sk_err" class="red sm" role="alert"></div><button class="b2 yes full" id="sk_ok" disabled>Aucune modification</button>
@@ -167,7 +173,7 @@ function stockSheet(f){const S=E.stockMod||{},M=skMerged()||{},q0=f||"";const L=
  const fl=()=>{const t=$("#sk_q").value.trim().toLowerCase();$$("#sk_l .skr").forEach(r=>r.hidden=t&&!r.dataset.n.includes(t))};$("#sk_q").oninput=fl;fl();
  $("#sk_add").onclick=()=>artForm();$$("#sk_l [data-ed]").forEach(b=>b.onclick=()=>artEdit(b.dataset.ed,b.dataset.nm));
  $("#sk_ok").onclick=async()=>{const C=ins.filter(i=>i.value!==""&&+i.value!==+i.dataset.o);if(ins.some(i=>i.value===""))return $("#sk_err").textContent="Une case est vide.";const mo=$("#sk_m").value;
-  for(const i of C){await sendCmd({type:"stock",...(i.dataset.id.startsWith("nom:")?{nom:i.dataset.id.slice(4)}:{id:i.dataset.id}),qte:+i.value,motif:mo});STK[i.dataset.id]={q:+i.value,ts:Date.now()}}skSave();closeSheet();render();toast(navigator.onLine?C.length+" correction(s) envoyée(s) à la caisse":"Enregistré : partira au retour du réseau",3500)}}
+  for(const i of C)STK[i.dataset.id]={q:+i.value,motif:mo,ts:Date.now()};skSave();closeSheet();render();toast(qMsg(),4000)}}
 function artEdit(id,nom){const tgt=id.startsWith("nom:")?{nom:id.slice(4)}:{id},st=(skMerged()||{})[nom];
  openSheet("Modifier l'article",`<label class="fl">Nom<input id="e_n" maxlength="120" value="${esc(nom)}"></label><div id="e_err" class="red sm" role="alert"></div>
  <button class="b2 yes full" id="e_ok" disabled>Enregistrer le nom</button>
@@ -175,9 +181,9 @@ function artEdit(id,nom){const tgt=id.startsWith("nom:")?{nom:id.slice(4)}:{id},
  <button class="b2 ghost full dng" id="e_del">Supprimer « ${esc(nom)} »</button></div>`);
  const n=$("#e_n");n.oninput=()=>{const v=n.value.trim();$("#e_ok").disabled=v.length<3||v===nom};
  $("#e_ok").onclick=async()=>{const v=n.value.trim().replace(/\s+/g," ");if(Object.keys(E.stockMod||{}).some(x=>x.toLowerCase()===v.toLowerCase()&&x!==nom))return $("#e_err").textContent="Un article porte déjà ce nom.";
-  await sendCmd({type:"renommer",...tgt,nouveau:v});EDT[id]={old:nom,nom:v,ts:Date.now()};skSave();closeSheet();render();toast("Nouveau nom envoyé à la caisse",3000)};
+  EDT[id]={old:nom,nom:v,ts:Date.now()};skSave();closeSheet();render();toast(qMsg(),4000)};
  let arm=0;$("#e_del").onclick=async()=>{if(!arm){arm=1;$("#e_del").textContent="Appuyez encore pour confirmer la suppression";return}
-  await sendCmd({type:"supprimer",...tgt});EDT[id]={old:nom,del:1,ts:Date.now()};skSave();closeSheet();render();toast("Suppression envoyée à la caisse",3000)}}
+  EDT[id]={old:nom,del:1,ts:Date.now()};skSave();closeSheet();render();toast(qMsg(),4000)}}
 function artForm(){const P=(E.pcats||["Scooter","Pièce"]).filter(c=>!/^Main/.test(c));
  openSheet("Ajouter un article",`<label class="fl">Catégorie<select id="a_c">${P.map(c=>`<option>${esc(c)}</option>`).join("")}</select></label>
  <label class="fl">Nom<input id="a_n" maxlength="120" placeholder="Ex. Yamaha Cygnus 5 125"></label><div id="a_sim"></div>
@@ -189,7 +195,8 @@ function artForm(){const P=(E.pcats||["Scooter","Pièce"]).filter(c=>!/^Main/.te
  $("#a_ok").onclick=async()=>{const err=t=>{$("#a_err").textContent=t},nom=nm.value.trim().replace(/\s+/g," "),pa=parseAmt($("#a_p").value),mi=$("#a_m").value.trim()?parseAmt($("#a_m").value):pa,co=$("#a_k").value.trim()?parseAmt($("#a_k").value):0,q=parseInt($("#a_q").value||"0",10);
   if(nom.length<3)return err("Indiquez le nom.");if(Object.keys(E.stockMod||{}).some(n=>n.toLowerCase()===nom.toLowerCase()))return err("Cet article existe déjà : corrigez plutôt son stock.");
   if(!(pa>0))return err("Prix de vente invalide.");if(!(mi>0)||mi>pa)return err("Le minimum doit être inférieur ou égal au prix.");if(!(co>=0))return err("Coût d'achat invalide.");if(!(q>=0))return err("Quantité invalide.");
-  const c={type:"article",cat:$("#a_c").value,nom,etat:$("#a_e").value,annonce:pa,min:mi,cout:co,qte:q};await sendCmd(c);ART.push({...c,ts:Date.now()});skSave();closeSheet();render();toast(navigator.onLine?"Article envoyé à la caisse":"Enregistré : partira au retour du réseau",3500)}}
+  const c={type:"article",cat:$("#a_c").value,nom,etat:$("#a_e").value,annonce:pa,min:mi,cout:co,qte:q};ART.push({...c,ts:Date.now()});skSave();closeSheet();render();toast(qMsg(),4000)}}
+const qMsg=()=>pcOK()&&navigator.onLine?"Envoyé à la caisse":"Gardé sur le téléphone : partira dès que la caisse sera allumée et à jour";
 const fmtM=v=>Math.abs(v)>=1e6?(Math.round(v/1e5)/10).toString().replace(".",",")+" M Ar":fmtN(Math.round(v))+" Ar";
 function cumul(){/* courbe du cumul des ventes du mois face à l'objectif (réparti selon les heures d'ouverture) */
  const m=E.mois,[y,mo]=m.m.split("-").map(Number),nd=new Date(y,mo,0).getDate(),O=objMois(),goal=O.ca;if(!goal)return"";
