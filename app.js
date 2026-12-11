@@ -5,7 +5,7 @@
    Hors ligne : affiche les dernières données reçues.
    ===================================================================== */
 "use strict";
-const APP_VERSION="3.53 · 11/12";
+const APP_VERSION="3.54 · 11/12";
 const $=(s,r)=>(r||document).querySelector(s),$$=(s,r)=>[...(r||document).querySelectorAll(s)];
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmtN=n=>Math.round(Number(n)||0).toLocaleString("fr-FR").replace(/ | /g," ");
@@ -123,7 +123,7 @@ async function fillPayees(){const box=$("#payees");if(!box)return;let B;try{B=aw
 const normName=t=>String(t||"").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[^a-z0-9]+/g," ").trim();
 let MF="mois";
 function vModeles(){const m=E.mois;if(!m.modeles)return`<section class="card"><div class="ct"><b>Scooters vendus par modèle</b></div><div class="note">Ce graphique apparaîtra après la mise à jour de la caisse du PC (version 2.1).</div></section>`;
- const SK=skMerged(),L0=(MF==="tout"?m.modelesTout:m.modeles)||[],seen=new Set(L0.map(x=>x[0]));
+ const SK=skMerged(),L0=aliasMods(MF==="tout"?m.modelesTout:m.modeles),seen=new Set(L0.map(x=>x[0]));
  const L=L0.map(([nom,q,v])=>({nom,q,v,st:SK&&SK[nom]?SK[nom][0]:null,co:SK&&SK[nom]?SK[nom][1]:0}));
  if(SK)Object.entries(SK).forEach(([nom,[st,co]])=>{if(st>0&&!seen.has(nom))L.push({nom,q:0,v:0,st,co})});
  L.sort((a,b)=>b.q-a.q||(b.st||0)-(a.st||0));
@@ -151,15 +151,19 @@ function statsMod(L,n){const st=L.reduce((s,x)=>s+(x.st||0),0),val=L.reduce((s,x
 let STK=(()=>{try{return JSON.parse(localStorage.getItem("dg_stk")||"{}")}catch(e){return{}}})(),ART=(()=>{try{return JSON.parse(localStorage.getItem("dg_art")||"[]")}catch(e){return[]}})();
 let EDT=(()=>{try{return JSON.parse(localStorage.getItem("dg_edt")||"{}")}catch(e){return{}}})();
 function skSave(){localStorage.setItem("dg_edt",JSON.stringify(EDT));localStorage.setItem("dg_stk",JSON.stringify(STK));localStorage.setItem("dg_art",JSON.stringify(ART))}
+const normT=t=>String(t||"").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/\s+/g," ").trim();
+function modAlias(n){const t=normT(n);if(/^kymco vjr 1(00|10)(\/110)?$/.test(t))return"Kymco VJR 100/110";if(/^kymco many 1(00|10)(\/110)?$/.test(t))return"Kymco Many 100/110";if(/^kymco (super g5|g5 megafi|g5) 125( ?\/ ?g6e ?\/ ?xsense)?$|^kymco (g6e|xsense)( 125)?$/.test(t))return"Kymco G5 Megafi 125/G6E/Xsense";if(/^kymco (super g5|g5 megafi|g5) 150$/.test(t))return"Kymco G5 Megafi 150";return n}
+function aliasMods(L){const o={};(L||[]).forEach(([n,q,v])=>{const k=modAlias(n);(o[k]=o[k]||[k,0,0])[1]+=q;o[k][2]+=v});return Object.values(o).sort((a,b)=>b[1]-a[1])}
+function aliasStock(S){if(!S)return S;const o={};Object.entries(S).forEach(([n,v])=>{const k=modAlias(n);if(!o[k])o[k]=v.slice();else{const c=o[k];c[0]+=v[0];if(!c[1])c[1]=v[1];c[3]=undefined}});return o}
 const pcOK=()=>{const v=String(E&&E.version||"0").split(".").map(Number);return v[0]>3||(v[0]===3&&(v[1]||0)>=43)};
 const tgtOf=id=>id.startsWith("nom:")?{nom:id.slice(4)}:{id};
 let FLUSH=0;async function flushQ(){if(FLUSH||!pcOK()||!navigator.onLine)return;FLUSH=1;let ch=false;const V=E.version;
  try{for(const[id,p]of Object.entries(STK))if(p.sentV!==V&&!p.okV){await sendCmd({type:"stock",...tgtOf(id),qte:p.q,motif:p.motif||"Correction depuis le téléphone"});p.okV=V;p.sentV=V;ch=true}
  for(const[id,e]of Object.entries(EDT))if(!e.okV){await sendCmd(e.del?{type:"supprimer",...tgtOf(id)}:{type:"renommer",...tgtOf(id),nouveau:e.nom});e.okV=V;ch=true}
  for(const a of ART)if(!a.okV){const{ts,okV,...c}=a;await sendCmd(c);a.okV=V;ch=true}}finally{FLUSH=0;if(ch){skSave();toast("Modifications de stock envoyées à la caisse",3000)}}}
-function skMerged(){const S=E.stockMod;if(!S)return null;const o={};let ch=false;Object.entries(S).forEach(([n,v])=>{o[n]=v.slice();const id=v[3]||"nom:"+n,p=STK[id]||STK["nom:"+n];if(p){if(v[0]===p.q||Date.now()-p.ts>36e5*168){delete STK[id];ch=true}else o[n][0]=p.q}});
+function skMerged(){const S=aliasStock(E.stockMod);if(!S)return null;const o={};let ch=false;Object.entries(S).forEach(([n,v])=>{o[n]=v.slice();const id=v[3]||"nom:"+n,p=STK[id]||STK["nom:"+n];if(p){if(v[0]===p.q||Date.now()-p.ts>36e5*168){delete STK[id];ch=true}else o[n][0]=p.q}});
  ART=ART.filter(a=>{if(S[a.nom]||Date.now()-a.ts>36e5*168){ch=true;return false}if(a.cat==="Scooter")o[a.nom]=[a.qte,a.cout,a.annonce,null,1];return true});Object.entries(EDT).forEach(([k,e])=>{const exp=Date.now()-e.ts>36e5*168;if(e.del){if(o[e.old]&&!exp)delete o[e.old];else{delete EDT[k];ch=true}}else if(S[e.nom]||!S[e.old]||exp){delete EDT[k];ch=true}else if(o[e.old]){o[e.nom]=o[e.old];o[e.nom][5]=1;delete o[e.old]}});if(ch)skSave();return o}
-function stockSheet(f){const S=E.stockMod||{},M=skMerged()||{},q0=f||"";const L=Object.entries(M).sort((a,b)=>a[0].localeCompare(b[0],"fr"));
+function stockSheet(f){const S=aliasStock(E.stockMod)||{},M=skMerged()||{},q0=f||"";const L=Object.entries(M).sort((a,b)=>a[0].localeCompare(b[0],"fr"));
  openSheet("Stock des scooters",`<p class="s" style="margin:0 0 10px">Corrigez le stock réel (ex. scooters déjà là avant l'arrivage). La caisse l'enregistre comme un inventaire, avec votre motif.</p>
  <input id="sk_q" class="skq" type="search" placeholder="Chercher un modèle" value="${esc(q0)}" aria-label="Chercher un modèle">
  <div id="sk_l" class="card list" style="margin-top:10px">${L.map(([n,v])=>{const id=v[3]||(v[4]?null:"nom:"+n),pend=v[4]||v[5]||(id&&STK[id]);return`<div class="skr" data-n="${esc(n.toLowerCase())}"><span class="grow">${id&&!v[5]?`<button class="skn" data-ed="${esc(id)}" data-nm="${esc(n)}" aria-label="Renommer ou supprimer ${esc(n)}"><b>${esc(n)}</b>${ic('<path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>')}</button>`:`<b>${esc(n)}</b>`}${pend?`<small class="amb">${pcOK()?"en attente de la caisse":"gardé sur le téléphone"}</small>`:`<small class="mute">caisse : ${S[n]?S[n][0]:0}</small>`}</span>
