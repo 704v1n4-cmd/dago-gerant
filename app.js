@@ -5,7 +5,7 @@
    Hors ligne : affiche les dernières données reçues.
    ===================================================================== */
 "use strict";
-const APP_VERSION="3.51 · 11/12";
+const APP_VERSION="3.52 · 11/12";
 const $=(s,r)=>(r||document).querySelector(s),$$=(s,r)=>[...(r||document).querySelectorAll(s)];
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmtN=n=>Math.round(Number(n)||0).toLocaleString("fr-FR").replace(/ | /g," ");
@@ -134,7 +134,7 @@ function vModeles(){const m=E.mois;if(!m.modeles)return`<section class="card"><d
  ${L.map(x=>{const tot=x.q+(x.st||0),pc=tot?Math.round(x.q*100/tot):0,low=x.st!=null&&x.st<=1&&x.q>=2,slow=x.st!=null&&x.st>=3&&pc<30;
   return`<button class="hb hbb" data-mdl="${esc(x.nom)}" aria-label="${esc(x.nom)} : ${x.q} vendus${x.st!=null?", "+x.st+" en stock":""}"><div class="t"><span>${esc(x.nom)}</span><b>${x.st!=null?`${x.q}<small class="mute">/${tot}</small>`:x.q}${ic(CHV)}</b></div>
   ${x.st!=null?`<span class="sbar"><i style="width:${Math.max(x.q?3:0,pc)}%"></i></span>`:`<span class="bt a mdl"><i style="width:${Math.max(3,Math.round(x.q*100/Math.max(1,...L.map(y=>y.q))))}%"></i></span>`}
-  <div class="s" style="margin-top:3px">${x.q?fmtN(x.v)+" Ar"+(x.q>1?" · moyenne "+fmtN(x.v/x.q):""):"Aucune vente"}${x.st!=null?` · <span class="${low?"red":slow?"amb":""}">${x.st} en stock${low?" — réassort":slow?" — lent":""}</span>`:""}</div></button>`}).join("")||`<p class="mute pad">Aucun scooter vendu sur cette période.</p>`}</section>`}
+  <div class="s" style="margin-top:3px">${x.q?fmtN(x.v)+" Ar <span class=\"fmg\">· "+fmtN(x.v*5)+" Fmg</span>"+(x.q>1?"<br>moyenne "+fmtN(x.v/x.q)+" Ar <span class=\"fmg\">· "+fmtN(x.v/x.q*5)+" Fmg</span>":""):"Aucune vente"}${x.st!=null?` · <span class="${low?"red":slow?"amb":""}">${x.st} en stock${low?" — réassort":slow?" — lent":""}</span>`:""}</div></button>`}).join("")||`<p class="mute pad">Aucun scooter vendu sur cette période.</p>`}</section>`}
 function statsMod(L,n){const st=L.reduce((s,x)=>s+(x.st||0),0),val=L.reduce((s,x)=>s+(x.st||0)*x.co,0),tot=n+st,ec=tot?Math.round(n*100/tot):0;
  const cm=E.mois.m===new Date().toISOString().slice(0,7),jr=MF==="mois"?(cm?new Date().getDate():new Date(+E.mois.m.slice(0,4),+E.mois.m.slice(5),0).getDate()):0,ry=jr&&n?n/jr:0,cv=ry?Math.round(st/ry):null;
  const R=L.filter(x=>x.q&&x.co).map(x=>({...x,mu:x.v/x.q-x.co,mt:x.v-x.q*x.co})),mg=R.reduce((s,x)=>s+x.mt,0),nq=R.reduce((s,x)=>s+x.q,0);
