@@ -5,7 +5,7 @@
    Hors ligne : affiche les dernières données reçues.
    ===================================================================== */
 "use strict";
-const APP_VERSION="3.57 · 11/12";
+const APP_VERSION="3.58 · 11/12";
 const $=(s,r)=>(r||document).querySelector(s),$$=(s,r)=>[...(r||document).querySelectorAll(s)];
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmtN=n=>Math.round(Number(n)||0).toLocaleString("fr-FR").replace(/ | /g," ");
@@ -200,6 +200,42 @@ function artForm(){const P=(E.pcats||["Scooter","Pièce"]).filter(c=>!/^Main/.te
   if(nom.length<3)return err("Indiquez le nom.");if(Object.keys(E.stockMod||{}).some(n=>n.toLowerCase()===nom.toLowerCase()))return err("Cet article existe déjà : corrigez plutôt son stock.");
   if(!(pa>0))return err("Prix de vente invalide.");if(!(mi>0)||mi>pa)return err("Le minimum doit être inférieur ou égal au prix.");if(!(co>=0))return err("Coût d'achat invalide.");if(!(q>=0))return err("Quantité invalide.");
   const c={type:"article",cat:$("#a_c").value,nom,etat:$("#a_e").value,annonce:pa,min:mi,cout:co,qte:q};ART.push({...c,ts:Date.now()});skSave();closeSheet();render();toast(qMsg(),4000)}}
+/* ---------- Analyses du mois (3.58) ---------- */
+const fmg=v=>`<span class="fmg">${fmtM(v*5).replace(" Ar"," Fmg")}</span>`;
+function vPrev(){if(!E||!E.mois)return"";const now=new Date(),m=E.mois;if(m.m!==now.toISOString().slice(0,7))return"";const O=objMois(),fr=O.H?(hoursBefore(now)+elapsedToday(now))/O.H:0;if(fr<.08)return"";
+ const P=v=>v==null?null:v/fr,ca=P(m.ca),mg=P(m.marge),ch=P(m.charges||0),res=mg==null?null:mg-ch,mo=P(m.motos);
+ const L=(l,v,g,unit)=>{if(v==null)return"";const d=g?v-g:null;return`<div class="li"><span class="grow">${l}${g?`<small class="${d>=0?"grn":"amb"}">${d>=0?"au-dessus":"en dessous"} de l'objectif de ${unit?fmtN(Math.abs(Math.round(d))):fmtM(Math.abs(d))}</small>`:""}</span><b>${unit?Math.round(v)+" "+unit:fmtM(v)}</b></div>`};
+ return`<section class="card" aria-label="Prévision fin de mois"><div class="ct"><b>Prévision au ${new Date(now.getFullYear(),now.getMonth()+1,0).getDate()} ${now.toLocaleDateString("fr-FR",{month:"long"})}</b><span class="sm mute">au rythme actuel · ${Math.round(fr*100)} % du mois</span></div>
+ <div class="list">${L("Ventes",ca,O.ca)}${L("Marge",mg,O.marge)}${L("Scooters",mo,O.motos,"scooters")}${L("Charges",ch)}${res!=null?`<div class="li"><span class="grow"><b>Résultat estimé</b><small class="mute">marge − charges</small></span><b class="${res<0?"red":""}">${fmtM(res)}</b></div>`:""}</div>
+ <p class="s" style="margin:8px 0 0">Projection simple : ce qui est fait jusqu'ici ÷ part du mois écoulée. Un arrivage ou une grosse vente la fait bouger.</p></section>`}
+function vAnalyses(){const S=E&&E.stats;if(!S)return`<h2>Analyses</h2><section class="card"><p class="note" style="margin:0">Ces analyses apparaîtront quand la caisse du PC sera en version 3.50.</p></section>`;
+ if(E.mois.m!==new Date().toISOString().slice(0,7))return"";
+ const bar=(v,max,cls)=>`<span class="bt ${cls||"a"}"><i style="width:${Math.max(2,Math.round(v*100/Math.max(1,max)))}%"></i></span>`;
+ // stock qui dort
+ const D=S.dort.filter(x=>x[2]>=30),Dv=D.reduce((a,x)=>a+x[3],0),B=[[90,"+90 j"],[60,"60–90 j"],[30,"30–60 j"]].map(([a,l],i,A)=>{const lo=a,hi=i?A[i-1][0]:1e9,R=S.dort.filter(x=>x[2]>=lo&&x[2]<hi);return[l,R.reduce((s,x)=>s+x[1],0),R.reduce((s,x)=>s+x[3],0)]});
+ const dort=`<section class="card" aria-label="Stock qui dort"><div class="ct"><b>Stock qui dort</b><span class="sm mute">scooters</span></div>
+ ${D.length?`<div class="mkg">${B.map(([l,n,v])=>`<div class="mk"><span>${l}</span><b>${n}</b><small>${fmtM(v)}</small></div>`).join("")}<div class="mk"><span>Argent bloqué</span><b>${fmtM(Dv)}</b><small>${fmg(Dv)}</small></div></div>
+ <div class="list">${D.slice(0,8).map(([n,q,a,v,lv])=>`<div class="li"><span class="grow">${esc(n)}<small class="${a>=90?"red":a>=60?"amb":"mute"}">${a} jours en stock · ${lv==null?"jamais vendu":"dernière vente il y a "+lv+" j"}</small></span><b>${q}<small class="mute"> · ${fmtM(v)}</small></b></div>`).join("")}</div>
+ <p class="s" style="margin:8px 0 0">À mettre en avant ou en promo en premier.</p>`:`<p class="mute" style="margin:0">Aucun scooter en stock depuis plus de 30 jours.</p>`}</section>`;
+ // marge par catégorie
+ const C=S.cat,mx=Math.max(1,...C.map(c=>c[1]));
+ const cat=`<section class="card" aria-label="Marge par catégorie"><div class="ct"><b>Marge par catégorie</b><span class="sm mute">ce mois</span></div><div class="list">${C.length?"":`<p class="mute" style="margin:0">Aucune vente ce mois.</p>`}${C.map(([k,ca,mg,cv])=>{const tx=cv?Math.round(mg*100/cv):null;return`<div class="li col"><div class="t"><span>${esc(k.replace(/^Vente /,""))}</span><b class="${mg<0?"red":""}">${cv?fmtM(mg):"—"}</b></div>${bar(ca,mx)}<small class="${mg<0?"red":"mute"}">ventes ${fmtM(ca)}${tx!=null?` · marge ${tx} %`:" · coût d'achat non renseigné"}${cv&&cv<ca*.9?` · calculée sur ${Math.round(cv*100/ca)} % des ventes`:""}${mg<0?" · vendu à perte":""}</small></div>`}).join("")}</div></section>`;
+ // panier moyen
+ const P=S.pan,pan=`<section class="card" aria-label="Panier moyen"><div class="ct"><b>Panier moyen</b><span class="sm mute">${P.n} tickets ce mois</span></div>
+ <div class="mkg"><div class="mk"><span>Tous les tickets</span><b>${fmtM(P.moy)}</b><small>${fmg(P.moy)}</small></div><div class="mk"><span>Avec un scooter</span><b>${fmtM(P.moySc)}</b><small>${P.nSc} tickets</small></div><div class="mk"><span>Sans scooter</span><b>${fmtM(P.moyAu)}</b><small>${P.nAu} tickets</small></div><div class="mk"><span>Scooter + autre article</span><b>${P.nSc?Math.round(P.joint*100/P.nSc):0} %</b><small>${P.joint} sur ${P.nSc}</small></div></div>
+ ${P.jointCat.length?`<p class="s" style="margin:8px 0 0">Ajoutés le plus souvent : ${P.jointCat.map(([c,n])=>esc(c.replace(/^Vente /,""))+" ("+n+")").join(", ")}</p>`:P.nSc?`<p class="s" style="margin:8px 0 0">Aucun scooter vendu avec un casque, de l'huile ou un antivol ce mois : à proposer à chaque vente.</p>`:""}</section>`;
+ // jours et heures
+ const JN=["Dim","Lun","Mar","Mer","Jeu","Ven","Sam"],Jo=[1,2,3,4,5,6,0].map(i=>[JN[i],...S.jours[i]]),mj=Math.max(1,...Jo.map(x=>x[1]));
+ const Hs=Object.entries(S.heures).map(([h,v])=>[+h,...v]).filter(x=>x[0]>=7&&x[0]<=19).sort((a,b)=>a[0]-b[0]),mh=Math.max(1,...Hs.map(x=>x[1])),bj=Jo.reduce((a,b)=>b[1]>a[1]?b:a),bh=Hs.length?Hs.reduce((a,b)=>b[1]>a[1]?b:a):null;
+ const vb=(L,mx,lab)=>`<div class="mini">${L.map(x=>`<div class="mc ${x[1]===mx?"key":""}"><i style="height:${Math.max(3,Math.round(x[1]*100/mx))}%"></i><span>${lab(x)}</span></div>`).join("")}</div>`;
+ const jh=`<section class="card" aria-label="Jours et heures forts"><div class="ct"><b>Jours et heures forts</b><span class="sm mute">90 derniers jours</span></div>
+ <p class="s" style="margin:0 0 6px">Meilleur jour : <b>${bj[0]==="Mer"?"mercredi":{Lun:"lundi",Mar:"mardi",Jeu:"jeudi",Ven:"vendredi",Sam:"samedi",Dim:"dimanche"}[bj[0]]}</b>${bh?` · meilleure heure : <b>${bh[0]}h–${bh[0]+1}h</b>`:""}</p>
+ ${vb(Jo,mj,x=>x[0])}${Hs.length?`<div style="height:12px"></div>${vb(Hs,mh,x=>x[0]+"h")}`:""}<p class="s" style="margin:8px 0 0">Hauteur = montant vendu. Les grosses ventes en gros peuvent faire ressortir un jour.</p></section>`;
+ // recouvrement
+ const R=S.rec,rec=`<section class="card" aria-label="Recouvrement des dettes"><div class="ct"><b>Recouvrement des dettes</b></div>
+ <div class="mkg"><div class="mk"><span>Encaissé ce mois</span><b>${fmtM(R.enc)}</b><small>${fmg(R.enc)}</small></div><div class="mk"><span>Reste dû</span><b>${fmtM(R.du)}</b><small>${fmg(R.du)}</small></div><div class="mk"><span>Dont en retard</span><b class="${R.retardTot?"red":""}">${fmtM(R.retardTot)}</b><small>${R.retard.length} client${R.retard.length>1?"s":""}</small></div><div class="mk"><span>Délai moyen</span><b>${R.delai==null?"—":R.delai+" j"}</b><small>${R.nSold} dette${R.nSold>1?"s":""} soldée${R.nSold>1?"s":""}</small></div></div>
+ ${R.retard.length?`<div class="list">${R.retard.map(([t,v,j])=>`<div class="li"><span class="grow">${esc(t)}<small class="${j>30?"red":"amb"}">en retard de ${j} jours</small></span><b>${fmtM(v)}</b></div>`).join("")}</div>`:""}</section>`;
+ return`<h2>Analyses</h2>${dort}${cat}${pan}${jh}${rec}`}
 const qMsg=()=>pcOK()&&navigator.onLine?"Envoyé à la caisse":"Gardé sur le téléphone : partira dès que la caisse sera allumée et à jour";
 const fmtM=v=>Math.abs(v)>=1e6?(Math.round(v/1e5)/10).toString().replace(".",",")+" M Ar":fmtN(Math.round(v))+" Ar";
 function cumul(){/* courbe du cumul des ventes du mois face à l'objectif (réparti selon les heures d'ouverture) */
@@ -226,11 +262,12 @@ function vMois(){const m=E.mois,maxJ=Math.max(1,...m.parJour.map(x=>x[1]));
  
  ${cumul()}<section class="card" aria-label="Ventes par jour"><div class="ct"><b>Ventes par jour</b><span class="sm mute">millions d'Ar</span></div>
  <div class="vbars ${m.parJour.length>12?"many":""}">${m.parJour.map(([d,v],k,A)=>`<button class="vb ${v===maxJ||k===A.length-1?"key":""}" data-day="${d}" aria-label="Détail du ${d} : ${fmtN(v)} Ar"><b>${(v/1e6).toFixed(1).replace(".",",")}</b><i style="height:${Math.max(2,Math.round(v*72/maxJ))}%"></i><span>${d}</span></button>`).join("")||`<p class="mute">Aucune vente ce mois-ci.</p>`}</div></section>
- ${vObjMois()}
+ ${vObjMois()}${vPrev()}
  ${vModeles()}
  <section class="card"><div class="ct"><b>Ventes par catégorie</b></div>${hbars(m.parCat,true)||`<p class="mute pad">—</p>`}</section>
  <section class="card"><div class="ct"><b>Charges de la boutique</b></div>${hbars(m.depCat.filter(([c])=>!HC.test(c)))||`<p class="mute pad">—</p>`}</section>
  <section class="card"><div class="ct"><b>Hors charges</b><small class="mute">ne réduit pas le résultat</small></div><div class="list">${[[CSTK,m.achatsStock||0,"Payé aux fournisseurs : compté dans la marge à la vente"],["Retraits des associés",m.retraits||0,"Argent pris par les associés"],["Camion (autre entreprise)",m.camion||0,"À refacturer"]].map(([l,v,s])=>`<div class="lr"><span>${l}<small class="mute" style="display:block;font-size:12px">${s}</small></span><b>${fmtN(v)}</b></div>`).join("")}</div></section>
+ ${vAnalyses()}
  <h2>Soldes</h2><section class="card list">${Object.entries(E.soldes).map(([k,v])=>`<div class="li"><span class="grow">${esc(k)}</span><b>${fmtN(v)}</b></div>`).join("")}</section>`}
 /* ---------- Caisse : soldes + opérations du gérant (transfert, dépôt, retrait banque, dépense, entrée) ---------- */
 let OPS=JSON.parse(localStorage.getItem("dg_ops")||"[]");
