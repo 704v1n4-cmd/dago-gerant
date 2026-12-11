@@ -5,7 +5,7 @@
    Hors ligne : affiche les dernières données reçues.
    ===================================================================== */
 "use strict";
-const APP_VERSION="3.49 · 11/12";
+const APP_VERSION="3.50 · 11/12";
 const $=(s,r)=>(r||document).querySelector(s),$$=(s,r)=>[...(r||document).querySelectorAll(s)];
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmtN=n=>Math.round(Number(n)||0).toLocaleString("fr-FR").replace(/ | /g," ");
@@ -150,12 +150,12 @@ function statsMod(L,n){const st=L.reduce((s,x)=>s+(x.st||0),0),val=L.reduce((s,x
 /* stock modifiable depuis le téléphone : corrections en attente gardées ici jusqu'à ce que la caisse les applique */
 let STK=(()=>{try{return JSON.parse(localStorage.getItem("dg_stk")||"{}")}catch(e){return{}}})(),ART=(()=>{try{return JSON.parse(localStorage.getItem("dg_art")||"[]")}catch(e){return[]}})();
 function skSave(){localStorage.setItem("dg_stk",JSON.stringify(STK));localStorage.setItem("dg_art",JSON.stringify(ART))}
-function skMerged(){const S=E.stockMod;if(!S)return null;const o={};let ch=false;Object.entries(S).forEach(([n,v])=>{o[n]=v.slice();const id=v[3],p=id&&STK[id];if(p){if(v[0]===p.q||Date.now()-p.ts>36e5*48){delete STK[id];ch=true}else o[n][0]=p.q}});
+function skMerged(){const S=E.stockMod;if(!S)return null;const o={};let ch=false;Object.entries(S).forEach(([n,v])=>{o[n]=v.slice();const id=v[3]||"nom:"+n,p=STK[id]||STK["nom:"+n];if(p){if(v[0]===p.q||Date.now()-p.ts>36e5*48){delete STK[id];ch=true}else o[n][0]=p.q}});
  ART=ART.filter(a=>{if(S[a.nom]||Date.now()-a.ts>36e5*48){ch=true;return false}if(a.cat==="Scooter")o[a.nom]=[a.qte,a.cout,a.annonce,null,1];return true});if(ch)skSave();return o}
 function stockSheet(f){const S=E.stockMod||{},M=skMerged()||{},q0=f||"";const L=Object.entries(M).sort((a,b)=>a[0].localeCompare(b[0],"fr"));
  openSheet("Stock des scooters",`<p class="s" style="margin:0 0 10px">Corrigez le stock réel (ex. scooters déjà là avant l'arrivage). La caisse l'enregistre comme un inventaire, avec votre motif.</p>
  <input id="sk_q" class="skq" type="search" placeholder="Chercher un modèle" value="${esc(q0)}" aria-label="Chercher un modèle">
- <div id="sk_l" class="card list" style="margin-top:10px">${L.map(([n,v])=>{const id=v[3],pend=v[4]||(id&&STK[id]);return`<div class="skr" data-n="${esc(n.toLowerCase())}"><span class="grow"><b>${esc(n)}</b>${pend?`<small class="amb">en attente de la caisse</small>`:`<small class="mute">caisse : ${S[n]?S[n][0]:0}</small>`}</span>
+ <div id="sk_l" class="card list" style="margin-top:10px">${L.map(([n,v])=>{const id=v[3]||(v[4]?null:"nom:"+n),pend=v[4]||(id&&STK[id]);return`<div class="skr" data-n="${esc(n.toLowerCase())}"><span class="grow"><b>${esc(n)}</b>${pend?`<small class="amb">en attente de la caisse</small>`:`<small class="mute">caisse : ${S[n]?S[n][0]:0}</small>`}</span>
   ${id?`<span class="stp"><button data-sk="-1" aria-label="Retirer 1">−</button><input data-id="${esc(id)}" data-o="${v[0]}" value="${v[0]}" inputmode="numeric" aria-label="Stock ${esc(n)}"><button data-sk="1" aria-label="Ajouter 1">+</button></span>`:`<b>${v[0]}</b>`}</div>`}).join("")||`<p class="mute pad">Aucun scooter dans la caisse.</p>`}</div>
  <label class="fl" style="margin-top:12px">Motif<select id="sk_m"><option>Stock d'avant l'arrivage</option><option>Inventaire (comptage)</option><option>Erreur de saisie</option><option>Scooter abîmé / retiré</option></select></label>
  <div id="sk_err" class="red sm" role="alert"></div><button class="b2 yes full" id="sk_ok" disabled>Aucune modification</button>
@@ -166,7 +166,7 @@ function stockSheet(f){const S=E.stockMod||{},M=skMerged()||{},q0=f||"";const L=
  const fl=()=>{const t=$("#sk_q").value.trim().toLowerCase();$$("#sk_l .skr").forEach(r=>r.hidden=t&&!r.dataset.n.includes(t))};$("#sk_q").oninput=fl;fl();
  $("#sk_add").onclick=()=>artForm();
  $("#sk_ok").onclick=async()=>{const C=ins.filter(i=>i.value!==""&&+i.value!==+i.dataset.o);if(ins.some(i=>i.value===""))return $("#sk_err").textContent="Une case est vide.";const mo=$("#sk_m").value;
-  for(const i of C){await sendCmd({type:"stock",id:i.dataset.id,qte:+i.value,motif:mo});STK[i.dataset.id]={q:+i.value,ts:Date.now()}}skSave();closeSheet();render();toast(navigator.onLine?C.length+" correction(s) envoyée(s) à la caisse":"Enregistré : partira au retour du réseau",3500)}}
+  for(const i of C){await sendCmd({type:"stock",...(i.dataset.id.startsWith("nom:")?{nom:i.dataset.id.slice(4)}:{id:i.dataset.id}),qte:+i.value,motif:mo});STK[i.dataset.id]={q:+i.value,ts:Date.now()}}skSave();closeSheet();render();toast(navigator.onLine?C.length+" correction(s) envoyée(s) à la caisse":"Enregistré : partira au retour du réseau",3500)}}
 function artForm(){const P=(E.pcats||["Scooter","Pièce"]).filter(c=>!/^Main/.test(c));
  openSheet("Ajouter un article",`<label class="fl">Catégorie<select id="a_c">${P.map(c=>`<option>${esc(c)}</option>`).join("")}</select></label>
  <label class="fl">Nom<input id="a_n" maxlength="120" placeholder="Ex. Yamaha Cygnus 5 125"></label><div id="a_sim"></div>
