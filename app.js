@@ -5,7 +5,7 @@
    Hors ligne : affiche les dernières données reçues.
    ===================================================================== */
 "use strict";
-const APP_VERSION="3.56 · 11/12";
+const APP_VERSION="3.57 · 11/12";
 const $=(s,r)=>(r||document).querySelector(s),$$=(s,r)=>[...(r||document).querySelectorAll(s)];
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmtN=n=>Math.round(Number(n)||0).toLocaleString("fr-FR").replace(/ | /g," ");
@@ -152,7 +152,7 @@ let STK=(()=>{try{return JSON.parse(localStorage.getItem("dg_stk")||"{}")}catch(
 let EDT=(()=>{try{return JSON.parse(localStorage.getItem("dg_edt")||"{}")}catch(e){return{}}})();
 function skSave(){localStorage.setItem("dg_edt",JSON.stringify(EDT));localStorage.setItem("dg_stk",JSON.stringify(STK));localStorage.setItem("dg_art",JSON.stringify(ART))}
 const normT=t=>String(t||"").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/\s+/g," ").trim();
-function modAlias(n){const t=normT(n);if(/^kymco vjr 1(00|10)(\/110)?$/.test(t))return"Kymco VJR 100/110";if(/^kymco many 1(00|10)(\/110)?$/.test(t))return"Kymco Many 100/110";if(/^kymco (super g5|g5 megafi|g5) 125( ?\/ ?g6e ?\/ ?xsense)?$|^kymco (g6e|xsense)( 125)?$/.test(t))return"Kymco G5 Megafi 125/G6E/Xsense";if(/^kymco (super g5|g5 megafi|g5) 150$/.test(t))return"Kymco G5 Megafi 150";return n}
+function modAlias(n){const t=normT(n);if(/^kymco vjr 1(00|10)(\/110)?$/.test(t))return"Kymco VJR 100/110";if(/^kymco many 1(00|10)(\/110)?$/.test(t))return"Kymco Many 100/110";if(/^kymco (super g5|g5 megafi|g5) 125( ?\/ ?g6e ?\/ ?xsense)?$|^kymco (g6e|xsense)( 125)?$/.test(t))return"Kymco G5 Megafi 125/G6E/Xsense";if(/^kymco (super g5|g5 megafi|g5) 150$/.test(t))return"Kymco G5 Megafi 150";if(/^kymco (many( 125)?[ \/]+romeo 125|romeo 125|many 125)$/.test(t))return"Kymco Many/Romeo 125";return n}
 function aliasMods(L){const o={};(L||[]).forEach(([n,q,v])=>{const k=modAlias(n);(o[k]=o[k]||[k,0,0])[1]+=q;o[k][2]+=v});return Object.values(o).sort((a,b)=>b[1]-a[1])}
 function aliasStock(S){if(!S)return S;const o={};Object.entries(S).forEach(([n,v])=>{const k=modAlias(n);if(!o[k])o[k]=v.slice();else{const c=o[k];c[0]+=v[0];if(!c[1])c[1]=v[1];c[3]=undefined}});return o}
 const pcOK=()=>{const v=String(E&&E.version||"0").split(".").map(Number);return v[0]>3||(v[0]===3&&(v[1]||0)>=43)};
