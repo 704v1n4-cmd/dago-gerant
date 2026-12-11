@@ -5,7 +5,7 @@
    Hors ligne : affiche les dernières données reçues.
    ===================================================================== */
 "use strict";
-const APP_VERSION="3.47 · 10/12";
+const APP_VERSION="3.48 · 11/12";
 const $=(s,r)=>(r||document).querySelector(s),$$=(s,r)=>[...(r||document).querySelectorAll(s)];
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmtN=n=>Math.round(Number(n)||0).toLocaleString("fr-FR").replace(/ | /g," ");
@@ -123,10 +123,31 @@ async function fillPayees(){const box=$("#payees");if(!box)return;let B;try{B=aw
 const normName=t=>String(t||"").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[^a-z0-9]+/g," ").trim();
 let MF="mois";
 function vModeles(){const m=E.mois;if(!m.modeles)return`<section class="card"><div class="ct"><b>Scooters vendus par modèle</b></div><div class="note">Ce graphique apparaîtra après la mise à jour de la caisse du PC (version 2.1).</div></section>`;
- const L=(MF==="tout"?m.modelesTout:m.modeles)||[],mx=Math.max(1,...L.map(x=>x[1])),n=L.reduce((s,x)=>s+x[1],0);
- return`<section class="card" aria-label="Scooters vendus par modèle"><div class="ct"><b>Scooters vendus par modèle</b><span class="sm mute">${n} moto${n>1?"s":""}</span></div>
+ const SK=E.stockMod||null,L0=(MF==="tout"?m.modelesTout:m.modeles)||[],seen=new Set(L0.map(x=>x[0]));
+ const L=L0.map(([nom,q,v])=>({nom,q,v,st:SK&&SK[nom]?SK[nom][0]:null,co:SK&&SK[nom]?SK[nom][1]:0}));
+ if(SK)Object.entries(SK).forEach(([nom,[st,co]])=>{if(st>0&&!seen.has(nom))L.push({nom,q:0,v:0,st,co})});
+ L.sort((a,b)=>b.q-a.q||(b.st||0)-(a.st||0));
+ const n=L.reduce((s,x)=>s+x.q,0);
+ return`${SK?statsMod(L,n):""}<section class="card" aria-label="Scooters vendus par modèle"><div class="ct"><b>Scooters vendus par modèle</b><span class="sm mute">${n} vendu${n>1?"s":""}</span></div>
  <div class="seg3" role="group" aria-label="Période" style="margin:4px 0 12px">${[["mois","Ce mois"],["tout","Depuis le début"]].map(([k,l])=>`<button class="${MF===k?"on":""}" data-mf="${k}" aria-pressed="${MF===k}">${l}</button>`).join("")}</div>
- ${L.map(([nom,q,v])=>`<button class="hb hbb" data-mdl="${esc(nom)}"><div class="t"><span>${esc(nom)}</span><b>${q}${ic(CHV)}</b></div><span class="bt a mdl"><i style="width:${Math.max(3,Math.round(q*100/mx))}%"></i></span><div class="s" style="margin-top:3px">${fmtN(v)} Ar${q>1?" · moyenne "+fmtN(v/q):""}</div></button>`).join("")||`<p class="mute pad">Aucun scooter vendu sur cette période.</p>`}</section>`}
+ ${SK?`<div class="mleg" aria-hidden="true"><span><i class="k1"></i>Vendus</span><span><i class="k2"></i>En stock</span></div>`:""}
+ ${L.map(x=>{const tot=x.q+(x.st||0),pc=tot?Math.round(x.q*100/tot):0,low=x.st!=null&&x.st<=1&&x.q>=2,slow=x.st!=null&&x.st>=3&&pc<30;
+  return`<button class="hb hbb" data-mdl="${esc(x.nom)}" aria-label="${esc(x.nom)} : ${x.q} vendus${x.st!=null?", "+x.st+" en stock":""}"><div class="t"><span>${esc(x.nom)}</span><b>${x.st!=null?`${x.q}<small class="mute">/${tot}</small>`:x.q}${ic(CHV)}</b></div>
+  ${x.st!=null?`<span class="sbar"><i style="width:${Math.max(x.q?3:0,pc)}%"></i></span>`:`<span class="bt a mdl"><i style="width:${Math.max(3,Math.round(x.q*100/Math.max(1,...L.map(y=>y.q))))}%"></i></span>`}
+  <div class="s" style="margin-top:3px">${x.q?fmtN(x.v)+" Ar"+(x.q>1?" · moyenne "+fmtN(x.v/x.q):""):"Aucune vente"}${x.st!=null?` · <span class="${low?"red":slow?"amb":""}">${x.st} en stock${low?" — réassort":slow?" — lent":""}</span>`:""}</div></button>`}).join("")||`<p class="mute pad">Aucun scooter vendu sur cette période.</p>`}</section>`}
+function statsMod(L,n){const st=L.reduce((s,x)=>s+(x.st||0),0),val=L.reduce((s,x)=>s+(x.st||0)*x.co,0),tot=n+st,ec=tot?Math.round(n*100/tot):0;
+ const cm=E.mois.m===new Date().toISOString().slice(0,7),jr=MF==="mois"?(cm?new Date().getDate():new Date(+E.mois.m.slice(0,4),+E.mois.m.slice(5),0).getDate()):0,ry=jr&&n?n/jr:0,cv=ry?Math.round(st/ry):null;
+ const R=L.filter(x=>x.q&&x.co).map(x=>({...x,mu:x.v/x.q-x.co,mt:x.v-x.q*x.co})),mg=R.reduce((s,x)=>s+x.mt,0),nq=R.reduce((s,x)=>s+x.q,0);
+ const best=[...R].sort((a,b)=>b.mt-a.mt)[0],bu=[...R].filter(x=>x.q>=2).sort((a,b)=>b.mu-a.mu)[0];
+ const slow=L.filter(x=>(x.st||0)>=3&&x.q*100/((x.q+x.st)||1)<30).sort((a,b)=>b.st*b.co-a.st*a.co).slice(0,3),low=L.filter(x=>x.st!=null&&x.st<=1&&x.q>=2).slice(0,3);
+ const K=(l,v,s)=>`<div class="mk"><span>${l}</span><b>${v}</b>${s?`<small>${s}</small>`:""}</div>`;
+ return`<section class="card" aria-label="Statistiques scooters"><div class="ct"><b>Statistiques scooters</b><span class="sm mute">${MF==="mois"?"ce mois":"depuis le début"}</span></div>
+ <div class="mkg">${K("Écoulement",ec+" %",`${n} vendus sur ${tot}`)}${K("En stock",st,"valeur "+fmtM(val))}${cv!=null?K("Stock pour",cv+" jours",`rythme ${ry.toFixed(1).replace(".",",")}/jour`):K("Vendus",n,"")}${nq?K("Marge moy.",fmtM(mg/nq),"par scooter"):K("Marge","—","coûts manquants")}</div>
+ ${best?`<div class="mrow"><span>Rapporte le plus</span><b>${esc(best.nom)}</b><small>${fmtM(best.mt)} de marge</small></div>`:""}
+ ${bu&&bu!==best?`<div class="mrow"><span>Meilleure marge unitaire</span><b>${esc(bu.nom)}</b><small>${fmtM(bu.mu)} / scooter</small></div>`:""}
+ ${low.length?`<div class="mrow"><span class="red">À réassortir</span><b>${low.map(x=>esc(x.nom)).join(", ")}</b><small>se vendent, presque plus de stock</small></div>`:""}
+ ${slow.length?`<div class="mrow"><span class="amb">À pousser</span><b>${slow.map(x=>esc(x.nom)+" ("+x.st+")").join(", ")}</b><small>moins de 30 % écoulé · ${fmtM(slow.reduce((s,x)=>s+x.st*x.co,0))} immobilisés</small></div>`:""}</section>`}
+const fmtM=v=>Math.abs(v)>=1e6?(Math.round(v/1e5)/10).toString().replace(".",",")+" M Ar":fmtN(Math.round(v))+" Ar";
 function cumul(){/* courbe du cumul des ventes du mois face à l'objectif (réparti selon les heures d'ouverture) */
  const m=E.mois,[y,mo]=m.m.split("-").map(Number),nd=new Date(y,mo,0).getDate(),O=objMois(),goal=O.ca;if(!goal)return"";
  const per={};m.parJour.forEach(([d,v])=>per[+d]=v);const now=new Date(),cur=(now.getFullYear()===y&&now.getMonth()===mo-1)?now.getDate():nd;
