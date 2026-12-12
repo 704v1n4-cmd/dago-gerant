@@ -5,7 +5,7 @@
    Hors ligne : affiche les dernières données reçues.
    ===================================================================== */
 "use strict";
-const APP_VERSION="3.60 · 12/12";
+const APP_VERSION="3.61 · 12/12";
 const $=(s,r)=>(r||document).querySelector(s),$$=(s,r)=>[...(r||document).querySelectorAll(s)];
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmtN=n=>Math.round(Number(n)||0).toLocaleString("fr-FR").replace(/ | /g," ");
@@ -259,7 +259,8 @@ function vAnalyses(){const S=E&&E.stats;if(!S)return`<h2>Analyses</h2><section c
  ${Q.rupt.length?`<h3 class="sh-s" style="margin:14px 0 6px">En rupture, à recommander</h3><p class="s" style="margin:0">${Q.rupt.map(([n,q])=>esc(n)+" ("+q+" vendus)").join(" · ")}</p>`:""}
  ${Q.jamais?`<h3 class="sh-s" style="margin:14px 0 6px">Jamais vendues</h3><p class="s" style="margin:0">${Q.jamais} article${Q.jamais>1?"s":""} · ${fmtM(Q.jamaisVal)} immobilisés : ${Q.jamaisTop.map(([n,q])=>esc(n)+" ("+q+")").join(", ")}</p>`:""}</section>`:"";
  // retraits des associés
- const RT=S.ret||[],rt=RT.reduce((a,r)=>a+r[1],0),rtT=RT.reduce((a,r)=>a+r[2],0),res=E.mois.marge!=null?E.mois.marge-(E.mois.charges||0):null;
+ const NA=n=>{const t=normT(n).replace(/[.]/g," ").replace(/\s+/g," ").trim();return/^(mme )?vololona$/.test(t)?"Mme Vololona":/^(toavina|m ?tiana|tiana)$/.test(t)?"M.Tiana":/^m ?rivo$|^rivo$/.test(t)?"M.Rivo":n};
+ const RT=Object.values((S.ret||[]).reduce((o,[n,a,b])=>{const k=NA(n);(o[k]=o[k]||[k,0,0])[1]+=a;o[k][2]+=b;return o},{})).sort((a,b)=>b[2]-a[2]),rt=RT.reduce((a,r)=>a+r[1],0),rtT=RT.reduce((a,r)=>a+r[2],0),res=E.mois.marge!=null?E.mois.marge-(E.mois.charges||0):null;
  const ras=S.ret?`<section class="card" aria-label="Retraits des associés"><div class="ct"><b>Retraits des associés</b></div>
  <div class="mkg"><div class="mk"><span>Ce mois</span><b>${fmtM(rt)}</b><small>${res!=null&&res>0?Math.round(rt*100/res)+" % du résultat du mois":fmg(rt)}</small></div><div class="mk"><span>Depuis le début</span><b>${fmtM(rtT)}</b><small>${fmg(rtT)}</small></div></div>
  <div class="list">${RT.map(([n,mo,t])=>`<div class="li"><span class="grow">${esc(n)}<small class="mute">ce mois ${fmtM(mo)}</small></span><b>${fmtM(t)}</b></div>`).join("")||`<p class="mute" style="margin:0">Aucun retrait.</p>`}</div></section>`:"";
