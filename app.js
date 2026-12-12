@@ -5,7 +5,7 @@
    Hors ligne : affiche les dernières données reçues.
    ===================================================================== */
 "use strict";
-const APP_VERSION="3.59 · 12/12";
+const APP_VERSION="3.60 · 12/12";
 const $=(s,r)=>(r||document).querySelector(s),$$=(s,r)=>[...(r||document).querySelectorAll(s)];
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmtN=n=>Math.round(Number(n)||0).toLocaleString("fr-FR").replace(/ | /g," ");
@@ -235,7 +235,35 @@ function vAnalyses(){const S=E&&E.stats;if(!S)return`<h2>Analyses</h2><section c
  const R=S.rec,rec=`<section class="card" aria-label="Recouvrement des dettes"><div class="ct"><b>Recouvrement des dettes</b></div>
  <div class="mkg"><div class="mk"><span>Encaissé ce mois</span><b>${fmtM(R.enc)}</b><small>${fmg(R.enc)}</small></div><div class="mk"><span>Reste dû</span><b>${fmtM(R.du)}</b><small>${fmg(R.du)}</small></div><div class="mk"><span>Dont en retard</span><b class="${R.retardTot?"red":""}">${fmtM(R.retardTot)}</b><small>${R.retard.length} client${R.retard.length>1?"s":""}</small></div><div class="mk"><span>Délai moyen</span><b>${R.delai==null?"—":R.delai+" j"}</b><small>${R.nSold} dette${R.nSold>1?"s":""} soldée${R.nSold>1?"s":""}</small></div></div>
  ${R.retard.length?`<div class="list">${R.retard.map(([t,v,j])=>`<div class="li"><span class="grow">${esc(t)}<small class="${j>30?"red":"amb"}">en retard de ${j} jours</small></span><b>${fmtM(v)}</b></div>`).join("")}</div>`:""}</section>`;
- return`<h2>Analyses</h2>${dort}${cat}${pan}${jh}${rec}`}
+ // rentabilité des scooters
+ const A=S.arr||{},tc=(A.cv||0)+(A.stCout||0),pr=(A.ca||0)+(A.stMin||0)-tc,rc=tc?Math.round((A.ca||0)*100/tc):0;
+ const arr=S.arr?`<section class="card" aria-label="Rentabilité des scooters"><div class="ct"><b>Rentabilité des scooters</b><span class="sm mute">depuis le ${A.depuis?A.depuis.split("-").reverse().slice(0,2).join("/"):"début"}</span></div>
+ <div class="rcb" role="img" aria-label="Coût récupéré : ${rc} %"><i style="width:${Math.min(100,rc)}%"></i></div><p class="s" style="margin:6px 0 10px"><b>${rc} %</b> du coût total déjà récupéré par les ventes</p>
+ <div class="mkg"><div class="mk"><span>Coût total</span><b>${fmtM(tc)}</b><small>vendus + en stock</small></div><div class="mk"><span>Déjà encaissé</span><b>${fmtM(A.ca)}</b><small>${A.vendus} scooters vendus</small></div><div class="mk"><span>Reste en stock</span><b>${A.stock}</b><small>au prix mini ${fmtM(A.stMin)}</small></div><div class="mk"><span>Bénéfice si tout vendu</span><b class="${pr<0?"red":""}">${fmtM(pr)}</b><small>au prix minimum · ${fmg(pr)}</small></div></div>
+ <p class="s" style="margin:8px 0 0">Au prix affiché, le bénéfice monterait à ${fmtM(pr+(A.stPrix||0)-(A.stMin||0))}. Hors charges de la boutique.</p></section>`:"";
+ // trésorerie
+ const T=S.tre||{sem:[]},tot=Object.values(E.soldes||{}).reduce((a,v)=>a+v,0),mt=Math.max(1,...T.sem.flatMap(w=>[w[1],w[2]])),cov=T.chSem?Math.floor(tot/T.chSem):null;
+ const tre=S.tre?`<section class="card" aria-label="Trésorerie"><div class="ct"><b>Trésorerie</b><span class="sm mute">8 dernières semaines</span></div>
+ <div class="mkg"><div class="mk"><span>Caisse + banque</span><b>${fmtM(tot)}</b><small>${fmg(tot)}</small></div><div class="mk"><span>Charges par semaine</span><b>${fmtM(T.chSem)}</b><small>${cov!=null?"couvertes "+(cov>52?"plus d'un an":cov+" semaines"):"—"}</small></div></div>
+ <div class="mleg" aria-hidden="true" style="margin-top:10px"><span><i class="k1"></i>Entrées</span><span><i class="k3"></i>Sorties</span></div>
+ <div class="tw">${T.sem.map(([w,e,o])=>`<div class="twr"><span class="mute">${w.slice(8)}/${w.slice(5,7)}</span><div><span class="bt a"><i style="width:${Math.max(1,Math.round(e*100/mt))}%"></i></span><span class="bt o"><i style="width:${Math.max(1,Math.round(o*100/mt))}%"></i></span></div><b class="${e-o<0?"red":""}">${e-o>=0?"+":""}${fmtM(e-o)}</b></div>`).join("")}</div>
+ <p class="s" style="margin:8px 0 0">Semaine commençant le lundi indiqué. Sorties = toutes dépenses, retraits et achats compris, hors transferts.</p></section>`:"";
+ // clients qui reviennent
+ const K=S.cli,cli=K?`<section class="card" aria-label="Clients qui reviennent"><div class="ct"><b>Clients qui reviennent</b><span class="sm mute">depuis le début</span></div>
+ <div class="mkg"><div class="mk"><span>Clients nommés</span><b>${K.n}</b><small>hors comptoir</small></div><div class="mk"><span>Revenus au moins 1 fois</span><b>${K.rev}</b><small>${K.n?Math.round(K.rev*100/K.n):0} % · ${fmtM(K.revCa)}</small></div></div>
+ ${K.vid.length?`<h3 class="sh-s" style="margin:14px 0 6px">À rappeler pour la vidange</h3><p class="s" style="margin:0 0 6px">Scooter acheté il y a 25 à 45 jours, pas revenu depuis</p><div class="list">${K.vid.map(([n,d,mo,a,t])=>`<div class="li"><span class="grow">${esc(n)}<small class="mute">${esc(mo)} · il y a ${a} jours</small></span>${t?`<a class="b2 ghost sm" href="tel:${esc(t.replace(/\s/g,""))}">Appeler</a>`:`<small class="mute">pas de numéro</small>`}</div>`).join("")}</div>`:""}
+ ${K.top.length?`<h3 class="sh-s" style="margin:14px 0 6px">Clients fidèles</h3><div class="list">${K.top.map(([n,j,ca])=>`<div class="li"><span class="grow">${esc(n)}<small class="mute">${j} jours d'achat</small></span><b>${fmtM(ca)}</b></div>`).join("")}</div>`:""}</section>`:"";
+ // pièces
+ const Q=S.pie,pie=Q?`<section class="card" aria-label="Pièces"><div class="ct"><b>Pièces : top et ruptures</b><span class="sm mute">60 derniers jours</span></div>
+ <div class="list">${Q.top.map(([n,q,ca,st])=>`<div class="li"><span class="grow">${esc(n)}<small class="${st<=0?"red":"mute"}">${q} vendu${q>1?"s":""} · ${st<=0?"plus en stock":st+" en stock"}</small></span><b>${fmtM(ca)}</b></div>`).join("")||`<p class="mute" style="margin:0">Aucune pièce vendue.</p>`}</div>
+ ${Q.rupt.length?`<h3 class="sh-s" style="margin:14px 0 6px">En rupture, à recommander</h3><p class="s" style="margin:0">${Q.rupt.map(([n,q])=>esc(n)+" ("+q+" vendus)").join(" · ")}</p>`:""}
+ ${Q.jamais?`<h3 class="sh-s" style="margin:14px 0 6px">Jamais vendues</h3><p class="s" style="margin:0">${Q.jamais} article${Q.jamais>1?"s":""} · ${fmtM(Q.jamaisVal)} immobilisés : ${Q.jamaisTop.map(([n,q])=>esc(n)+" ("+q+")").join(", ")}</p>`:""}</section>`:"";
+ // retraits des associés
+ const RT=S.ret||[],rt=RT.reduce((a,r)=>a+r[1],0),rtT=RT.reduce((a,r)=>a+r[2],0),res=E.mois.marge!=null?E.mois.marge-(E.mois.charges||0):null;
+ const ras=S.ret?`<section class="card" aria-label="Retraits des associés"><div class="ct"><b>Retraits des associés</b></div>
+ <div class="mkg"><div class="mk"><span>Ce mois</span><b>${fmtM(rt)}</b><small>${res!=null&&res>0?Math.round(rt*100/res)+" % du résultat du mois":fmg(rt)}</small></div><div class="mk"><span>Depuis le début</span><b>${fmtM(rtT)}</b><small>${fmg(rtT)}</small></div></div>
+ <div class="list">${RT.map(([n,mo,t])=>`<div class="li"><span class="grow">${esc(n)}<small class="mute">ce mois ${fmtM(mo)}</small></span><b>${fmtM(t)}</b></div>`).join("")||`<p class="mute" style="margin:0">Aucun retrait.</p>`}</div></section>`:"";
+ return`<h2>Analyses</h2>${arr}${tre}${dort}${cat}${pan}${cli}${pie}${jh}${rec}${ras}`}
 const qMsg=()=>pcOK()&&navigator.onLine?"Envoyé à la caisse":"Gardé sur le téléphone : partira dès que la caisse sera allumée et à jour";
 const fmtM=v=>Math.abs(v)>=1e6?(Math.round(v/1e5)/10).toString().replace(".",",")+" M Ar":fmtN(Math.round(v))+" Ar";
 function cumul(){/* courbe du cumul des ventes du mois face à l'objectif (réparti selon les heures d'ouverture) */
