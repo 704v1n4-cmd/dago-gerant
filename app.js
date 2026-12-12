@@ -5,7 +5,7 @@
    Hors ligne : affiche les dernières données reçues.
    ===================================================================== */
 "use strict";
-const APP_VERSION="3.58 · 11/12";
+const APP_VERSION="3.59 · 12/12";
 const $=(s,r)=>(r||document).querySelector(s),$$=(s,r)=>[...(r||document).querySelectorAll(s)];
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmtN=n=>Math.round(Number(n)||0).toLocaleString("fr-FR").replace(/ | /g," ");
@@ -386,7 +386,7 @@ const SHEETS={
 };
 function showSheet(k){const f=SHEETS[k];if(!f||!E)return;const[t,h,ops]=f();if(ops){if(ops.length&&ops[0].id)opsSheet(t,h,ops);else openSheet(t,h+`<div class="card list">${ops.map(o=>row(esc(o.lib),"−"+fmtN(o.m),"","red")).join("")||`<p class="mute pad">—</p>`}</div>`);return}openSheet(t,h);bindSheetTickets()}
 function showTicket(i){const t=E.jour.tickets[+i];if(!t)return;
- const head=`${tot("Total",fmtN(t.tot)+" Ar")}<div class="card list" style="margin-top:8px">${row("Heure",t.h)}${row("Client",esc(t.tiers||"client comptoir"))}${row("Paiement",esc(t.modes||"—"))}${t.mm?row("Mobile Money",`<span style="font-size:13px">${esc(t.mm)}</span>`):""}${t.par?row("Caissier",esc(t.par)):""}</div>${tkTags(t)?`<p style="margin:10px 0 0">${tkTags(t)}</p>`:""}${t.sousMin?`<button class="b2 ghost full" data-go="valider">Voir les ventes à valider</button>`:""}<h3 class="sh-s">Lignes du ticket</h3>`;
+ const head=`${tot("Total",fmtN(t.tot)+" Ar")}<div class="card list" style="margin-top:8px">${row("Heure",t.h)}${row("Client",esc(t.tiers||"client comptoir"))}${row("Paiement",esc(t.modes||"—"))}${t.mm?row("Mobile Money",`<span style="font-size:13px">${esc(t.mm)}</span>`):""}${t.par?row("Caissier",esc(t.par)):""}</div>${(t.motos||[]).length?`<h3 class="sh-s">Moto${t.motos.length>1?"s":""} vendue${t.motos.length>1?"s":""}</h3><div class="card list">${t.motos.map(x=>`<div class="li col"><b>${esc(x.mod||"Moto")}${x.cc?` <small class="mute" style="display:inline">· ${esc(x.cc)} cc</small>`:""}</b><div class="mrw"><span class="mute">N° moteur</span><b class="mono">${esc(x.mot||"—")}</b></div><div class="mrw"><span class="mute">N° châssis</span><b class="mono">${esc(x.cad||"—")}</b></div></div>`).join("")}</div>`:""}${tkTags(t)?`<p style="margin:10px 0 0">${tkTags(t)}</p>`:""}${t.sousMin?`<button class="b2 ghost full" data-go="valider">Voir les ventes à valider</button>`:""}<h3 class="sh-s">Lignes du ticket</h3>`;
  const ops=t.annule?[]:(t.lignes||[]).map(l=>({id:l.id,lib:l.lib,m:l.m,mode:l.mode,cat:l.cat,tiers:l.tiers,type:"E"}));
  if(!ops.length){openSheet(t.n?"Ticket n° "+t.n:"Ticket",head+`<div class="card list"><div class="li"><span class="grow"><b>${esc(t.lib)}</b></span><b>${fmtN(t.tot)}</b></div></div>${t.credit?`<p class="s">Vente à crédit : modifiable sur le PC (page Clients).</p>`:t.annule?"":`<div class="note sm" style="margin-top:8px">Pour modifier depuis le téléphone, mettez à jour la caisse du PC (version 2.2).</div>`}`);return}
  opsSheet(t.n?"Ticket n° "+t.n:"Ticket",head,ops)}
