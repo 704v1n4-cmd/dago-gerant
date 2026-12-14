@@ -5,7 +5,7 @@
    Hors ligne : affiche les dernières données reçues.
    ===================================================================== */
 "use strict";
-const APP_VERSION="3.61 · 12/12";
+const APP_VERSION="3.62 · 14/12";
 const $=(s,r)=>(r||document).querySelector(s),$$=(s,r)=>[...(r||document).querySelectorAll(s)];
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmtN=n=>Math.round(Number(n)||0).toLocaleString("fr-FR").replace(/ | /g," ");
@@ -40,7 +40,7 @@ document.addEventListener("visibilitychange",()=>{if(!document.hidden&&USER)majR
 if("serviceWorker"in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(()=>{});
 window.addEventListener("online",render);window.addEventListener("offline",render);
 const EYE='<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>';
-function loginScreen(){window.DG_BOOT&&(DG_BOOT.ok=true);$("#app").innerHTML=`<div class="login"><form class="lbox" id="lf"><img class="logo big" src="icon-512.png" style="border-radius:28px" alt="Dago Moto Shop"><h1>App Gérant</h1><p class="mute">Version ${APP_VERSION}</p>
+function loginScreen(){window.APP_OK=1;window.DG_BOOT&&(DG_BOOT.ok=true);$("#app").innerHTML=`<div class="login"><form class="lbox" id="lf"><img class="logo big" src="icon-512.png" style="border-radius:28px" alt="Dago Moto Shop"><h1>App Gérant</h1><p class="mute">Version ${APP_VERSION}</p>
  <label>E-mail<input id="le" type="email" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" value="${esc(localStorage.getItem("dg_email")||"")}"></label>
  <label>Mot de passe<span class="pw"><input id="lp" type="password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false"><button type="button" class="eye" id="lv" aria-label="Afficher le mot de passe">${ic(EYE)}</button></span></label>
  <button class="b2 yes" type="submit">Se connecter</button></form></div>`;
@@ -52,7 +52,7 @@ const ic=p=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-w
 const PEN='<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m14 6 4 4"/>';const SRCH='<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>';const CLOCK='<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',BOX='<path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/>';const WARN='<path d="M12 3 2 20h20L12 3z"/><path d="M12 10v4M12 17.5v.5"/>',CHEV='<path d="m9 6 6 6-6 6"/>',MSG='<path d="M21 12a8.5 8.5 0 0 1-12.6 7.4L3 21l1.6-5.2A8.5 8.5 0 1 1 21 12z"/>';
 let DF="tout";
 function pending(){return E?E.validations.filter(v=>!SENT[v.cle]):[]}
-function render(){if(!USER)return;setTimeout(()=>flushQ(),50);window.DG_BOOT&&(DG_BOOT.ok=true);const sy=$(".body")?$(".body").scrollTop:0;
+function render(){window.APP_OK=1;if(!USER)return;setTimeout(()=>flushQ(),50);window.DG_BOOT&&(DG_BOOT.ok=true);const sy=$(".body")?$(".body").scrollTop:0;
  if(!E){const on=navigator.onLine;$("#app").innerHTML=`<div class="boot3"><img class="bi" src="icon-512.png" alt="Dago Moto Shop">
  <div class="bw"><h1 class="bh">Bonjour,<br><span>Dago.</span></h1>
  ${on?`<div class="bbar" aria-hidden="true"><i></i></div><p class="btt">Vos chiffres arrivent…</p>`:`<p class="btt">Pas de connexion</p>`}
