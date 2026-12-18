@@ -5,7 +5,7 @@
    Hors ligne : affiche les dernières données reçues.
    ===================================================================== */
 "use strict";
-const APP_VERSION="3.62 · 14/12";
+const APP_VERSION="3.63 · 18/12";
 const $=(s,r)=>(r||document).querySelector(s),$$=(s,r)=>[...(r||document).querySelectorAll(s)];
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmtN=n=>Math.round(Number(n)||0).toLocaleString("fr-FR").replace(/ | /g," ");
@@ -200,6 +200,56 @@ function artForm(){const P=(E.pcats||["Scooter","Pièce"]).filter(c=>!/^Main/.te
   if(nom.length<3)return err("Indiquez le nom.");if(Object.keys(E.stockMod||{}).some(n=>n.toLowerCase()===nom.toLowerCase()))return err("Cet article existe déjà : corrigez plutôt son stock.");
   if(!(pa>0))return err("Prix de vente invalide.");if(!(mi>0)||mi>pa)return err("Le minimum doit être inférieur ou égal au prix.");if(!(co>=0))return err("Coût d'achat invalide.");if(!(q>=0))return err("Quantité invalide.");
   const c={type:"article",cat:$("#a_c").value,nom,etat:$("#a_e").value,annonce:pa,min:mi,cout:co,qte:q};ART.push({...c,ts:Date.now()});skSave();closeSheet();render();toast(qMsg(),4000)}}
+/* ---------- Graphiques (3.63) ---------- */
+let GR=(()=>{try{return+localStorage.getItem("dg_gr")||30}catch(e){return 30}})();
+const iso=d=>d.toISOString().slice(0,10),addD=(s,n)=>{const d=new Date(s+"T12:00");d.setDate(d.getDate()+n);return iso(d)};
+const kfmt=v=>Math.abs(v)>=1e6?(Math.round(v/1e5)/10).toString().replace(".",",")+"M":Math.abs(v)>=1e3?Math.round(v/1e3)+"k":String(Math.round(v));
+function svgChart({W=340,H=150,xs,series,bars,yfmt=kfmt,xlab,refY}){const P={l:34,r:8,t:10,b:20},w=W-P.l-P.r,h=H-P.t-P.b,n=xs.length;
+ const all=[...(bars?bars.v:[]),...series.flatMap(s=>s.v.filter(v=>v!=null))];let mx=Math.max(1,...all),mn=Math.min(0,...all);const sp=mx-mn||1;
+ const X=i=>P.l+(n<=1?w/2:i*w/(n-1)),Y=v=>P.t+h-(v-mn)*h/sp,bw=Math.max(1.5,w/n*.7);
+ const g=[0,.5,1].map(f=>mn+sp*f).map(v=>`<line x1="${P.l}" x2="${W-P.r}" y1="${Y(v)}" y2="${Y(v)}" class="cg"/><text x="${P.l-4}" y="${Y(v)+3.5}" class="cy">${yfmt(v)}</text>`).join("");
+ const bb=bars?bars.v.map((v,i)=>v?`<rect x="${(n<=1?P.l+w/2:P.l+i*w/(n-1))-bw/2}" y="${Math.min(Y(v),Y(0))}" width="${bw}" height="${Math.abs(Y(0)-Y(v))}" rx="1.5" class="${bars.cls||"cb"}"><title>${xlab(i)} : ${fmtN(v)} Ar</title></rect>`:"").join(""):"";
+ const ln=series.map(s=>{let d="",up=false;s.v.forEach((v,i)=>{if(v==null){up=false;return}d+=(up?"L":"M")+X(i).toFixed(1)+" "+Y(v).toFixed(1);up=true});return`<path d="${d}" class="${s.cls||"cl"}"/>`}).join("");
+ const lx=[0,Math.floor((n-1)/2),n-1].filter((v,i,a)=>a.indexOf(v)===i).map(i=>`<text x="${X(i)}" y="${H-5}" class="cx" text-anchor="${i===0?"start":i===n-1?"end":"middle"}">${xlab(i)}</text>`).join("");
+ return`<svg viewBox="0 0 ${W} ${H}" class="chart" role="img">${g}${bb}${ln}${lx}</svg>`}
+const dm=s=>s.slice(8)+"/"+s.slice(5,7);
+function vGraphiques(){if(!E)return"";const MJ=E.margeJours||{},S=E.stats||{},today=iso(new Date());const leg=(a)=>`<div class="mleg" aria-hidden="true">${a.map(([c,l])=>`<span><i class="${c}"></i>${l}</span>`).join("")}</div>`;
+ // 1. ventes par jour
+ const days=[];for(let k=GR-1;k>=0;k--)days.push(addD(today,-k));const ca=days.map(d=>MJ[d]?MJ[d][2]:0),mm=ca.map((v,i)=>{const a=ca.slice(Math.max(0,i-6),i+1);return a.reduce((x,y)=>x+y,0)/a.length});
+ const tot=ca.reduce((a,b)=>a+b,0),best=days[ca.indexOf(Math.max(...ca))];
+ const g1=`<section class="card" aria-label="Ventes par jour"><div class="ct"><b>Ventes par jour</b><div class="seg3 mini3" role="group">${[30,90].map(k=>`<button data-gr="${k}" class="${GR===k?"on":""}" aria-pressed="${GR===k}">${k} j</button>`).join("")}</div></div>
+ ${svgChart({xs:days,bars:{v:ca,cls:"cb2"},series:[{v:mm,cls:"cl"}],xlab:i=>dm(days[i])})}${leg([["k2","Ventes du jour"],["k1 ln","Moyenne sur 7 jours"]])}
+ <p class="s" style="margin:6px 0 0">${fmtM(tot)} sur ${GR} jours · moyenne ${fmtM(tot/GR)} par jour · meilleur jour ${dm(best)}</p></section>`;
+ // 2. mois en cours vs mois précédent (cumul)
+ const now=new Date(),ym=iso(now).slice(0,7),pd=new Date(now.getFullYear(),now.getMonth()-1,15),pym=iso(pd).slice(0,7),nd=31,cum=(m,upto)=>{let c=0;return Array.from({length:nd},(_,i)=>{const d=m+"-"+String(i+1).padStart(2,"0");if(upto&&d>upto)return null;c+=MJ[d]?MJ[d][2]:0;return c})};
+ const cA=cum(ym,today),cB=cum(pym),dd=now.getDate(),va=cA[dd-1]||0,vb=cB[dd-1]||0,ec=vb?Math.round((va-vb)*100/vb):null;
+ const g2=`<section class="card" aria-label="Ce mois contre le mois dernier"><div class="ct"><b>Ce mois contre le mois dernier</b><span class="sm mute">ventes cumulées</span></div>
+ ${svgChart({xs:cA,series:[{v:cB,cls:"cl2"},{v:cA,cls:"cl"}],xlab:i=>String(i+1)})}${leg([["k1 ln",now.toLocaleDateString("fr-FR",{month:"long"})],["k5 ln",pd.toLocaleDateString("fr-FR",{month:"long"})]])}
+ <p class="s" style="margin:6px 0 0">Au ${dd} : ${fmtM(va)} contre ${fmtM(vb)}${ec!=null?` · <b class="${ec>=0?"grn":"red"}">${ec>=0?"+":""}${ec} %</b>`:""}</p></section>`;
+ // 3. marge vs charges par semaine
+ const ch=S.chJ||{},wk=[];for(let k=11;k>=0;k--){const e=addD(today,-7*k),b=addD(e,-6);let m=0,c=0;for(let d=b;d<=e;d=addD(d,1)){if(MJ[d])m+=MJ[d][0];c+=ch[d]||0}wk.push([b,m,c])}
+ const wks=wk.filter(w=>w[1]||w[2]),g3=wks.length?`<section class="card" aria-label="Marge et charges par semaine"><div class="ct"><b>Marge et charges par semaine</b><span class="sm mute">${wks.length} semaines</span></div>
+ ${svgChart({xs:wks,bars:{v:wks.map(w=>w[1]),cls:"cb"},series:[{v:wks.map(w=>w[2]),cls:"cl3"}],xlab:i=>dm(wks[i][0])})}${leg([["k1","Marge"],["k4 ln","Charges"]])}
+ <p class="s" style="margin:6px 0 0">${wks.filter(w=>w[1]>=w[2]).length} semaine(s) sur ${wks.length} où la marge couvre les charges${S.chJ?"":" · charges disponibles avec la caisse 3.55"}</p></section>`:"";
+ // 4. répartition
+ const PC=(E.mois.parCat||[]).filter(x=>x[1]>0),pt=PC.reduce((a,x)=>a+x[1],0),pal=["var(--chart)","#52525b","#a1a1aa","#d4d4d8","#e4e4e7","#3f3f46","#71717a"];
+ const g4=pt?`<section class="card" aria-label="Répartition des ventes"><div class="ct"><b>Répartition des ventes</b><span class="sm mute">ce mois</span></div>
+ <div class="stk" role="img">${PC.map((x,i)=>`<i style="width:${x[1]*100/pt}%;background:${pal[i%pal.length]}" title="${esc(x[0])}"></i>`).join("")}</div>
+ <div class="list" style="margin-top:8px">${PC.map((x,i)=>`<div class="li"><span class="grow" style="display:flex;flex-direction:row;align-items:center;justify-content:flex-start;text-align:left"><i class="dot" style="background:${pal[i%pal.length]}"></i>${esc(x[0].replace(/^Vente /,""))}</span><b>${Math.round(x[1]*100/pt)} %</b><small class="mute" style="margin-left:8px;display:inline">${fmtM(x[1])}</small></div>`).join("")}</div>
+ <p class="s" style="margin:6px 0 0">Hors scooters : <b>${fmtM(pt-PC.filter(x=>/scooter/i.test(x[0])).reduce((a,x)=>a+x[1],0))}</b>, soit ${Math.round((pt-PC.filter(x=>/scooter/i.test(x[0])).reduce((a,x)=>a+x[1],0))*100/pt)} % des ventes</p></section>`:"";
+ // 5. stock de scooters
+ let g5="";if(S.stSc){const st=S.stSc.filter((x,i,a)=>i===a.length-1||x[1]!==a[0][1]||i>=a.length-8);const L=st.slice(-Math.min(st.length,12)),cur=L[L.length-1][1],ago=L[Math.max(0,L.length-5)],pace=(ago[1]-cur)/Math.max(1,(L.length-1-Math.max(0,L.length-5)));
+  const wkLeft=pace>0?cur/pace:null,rup=wkLeft!=null?addD(today,Math.round(wkLeft*7)):null,proj=[];if(wkLeft!=null){for(let k=1;k<=Math.min(12,Math.ceil(wkLeft));k++)proj.push(Math.max(0,cur-pace*k))}
+  const xs=[...L.map(x=>x[0]),...proj.map((_,k)=>addD(today,7*(k+1)))];
+  g5=`<section class="card" aria-label="Stock de scooters"><div class="ct"><b>Stock de scooters</b><span class="sm mute">fin de semaine</span></div>
+  ${svgChart({xs,series:[{v:[...L.map(x=>x[1]),...proj.map(()=>null)],cls:"cl"},{v:[...L.map((x,i)=>i===L.length-1?x[1]:null),...proj],cls:"cl2 dash"}],yfmt:v=>String(Math.round(v)),xlab:i=>dm(xs[i])})}${leg([["k1 ln","Stock"],["k5 ln","Prévision au rythme actuel"]])}
+  <p class="s" style="margin:6px 0 0">${cur} scooters aujourd'hui · ${pace>0?`environ ${String(Math.round(pace*10)/10).replace(".",",")} vendus par semaine · <b class="${wkLeft<6?"red":""}">rupture vers le ${dm(rup)}</b>`:"stock stable"}</p></section>`}
+ // 6. dettes
+ let g6="";if(S.detSem){const L=S.detSem.filter((x,i,a)=>x[1]||a.slice(0,i).some(y=>y[1])),cur=L.length?L[L.length-1][1]:0,pr=L.length>4?L[L.length-5][1]:null;
+  if(L.length>1)g6=`<section class="card" aria-label="Évolution des dettes"><div class="ct"><b>Évolution des dettes</b><span class="sm mute">total dû en fin de semaine</span></div>
+  ${svgChart({xs:L,series:[{v:L.map(x=>x[1]),cls:"cl"}],xlab:i=>dm(L[i][0])})}
+  <p class="s" style="margin:6px 0 0">${fmtM(cur)} dû aujourd'hui${pr!=null?` · <b class="${cur<=pr?"grn":"red"}">${cur<=pr?"−":"+"}${fmtM(Math.abs(cur-pr))}</b> en 4 semaines`:""}</p></section>`}
+ return`<h2>Graphiques</h2>${g2}${g3}${g4}${g5}${g6}`}
 /* ---------- Analyses du mois (3.58) ---------- */
 const fmg=v=>`<span class="fmg">${fmtM(v*5).replace(" Ar"," Fmg")}</span>`;
 function vPrev(){if(!E||!E.mois)return"";const now=new Date(),m=E.mois;if(m.m!==now.toISOString().slice(0,7))return"";const O=objMois(),fr=O.H?(hoursBefore(now)+elapsedToday(now))/O.H:0;if(fr<.08)return"";
@@ -296,7 +346,7 @@ function vMois(){const m=E.mois,maxJ=Math.max(1,...m.parJour.map(x=>x[1]));
  <section class="card"><div class="ct"><b>Ventes par catégorie</b></div>${hbars(m.parCat,true)||`<p class="mute pad">—</p>`}</section>
  <section class="card"><div class="ct"><b>Charges de la boutique</b></div>${hbars(m.depCat.filter(([c])=>!HC.test(c)))||`<p class="mute pad">—</p>`}</section>
  <section class="card"><div class="ct"><b>Hors charges</b><small class="mute">ne réduit pas le résultat</small></div><div class="list">${[[CSTK,m.achatsStock||0,"Payé aux fournisseurs : compté dans la marge à la vente"],["Retraits des associés",m.retraits||0,"Argent pris par les associés"],["Camion (autre entreprise)",m.camion||0,"À refacturer"]].map(([l,v,s])=>`<div class="lr"><span>${l}<small class="mute" style="display:block;font-size:12px">${s}</small></span><b>${fmtN(v)}</b></div>`).join("")}</div></section>
- ${vAnalyses()}
+ ${vGraphiques()}${vAnalyses()}
  <h2>Soldes</h2><section class="card list">${Object.entries(E.soldes).map(([k,v])=>`<div class="li"><span class="grow">${esc(k)}</span><b>${fmtN(v)}</b></div>`).join("")}</section>`}
 /* ---------- Caisse : soldes + opérations du gérant (transfert, dépôt, retrait banque, dépense, entrée) ---------- */
 let OPS=JSON.parse(localStorage.getItem("dg_ops")||"[]");
@@ -574,7 +624,7 @@ async function openSearch(){openSheet("Rechercher",`<label class="fl" style="mar
  catch(e){if($("#sinfo"))$("#sinfo").innerHTML=`<span class="red">${navigator.onLine?"Aucune sauvegarde en ligne trouvée : la caisse du PC doit être connectée au moins une fois.":"Pas d'internet : la recherche a besoin d'une connexion."}</span>`}}
 function bind(){$$("[data-acct]").forEach(b=>b.onclick=()=>acctSheet(b.dataset.acct));const nb=$("#notifon");if(nb)nb.onclick=()=>Notification.requestPermission().then(p=>{toast(p==="granted"?"Notifications activées":"Notifications refusées : à autoriser dans les réglages du téléphone");render()});const mg=$("#msg"),sm=$("#sendm");if(mg&&sm)mg.oninput=()=>{const ok=!!mg.value.trim();sm.disabled=!ok;sm.classList.toggle("yes",ok);sm.classList.toggle("ghost",!ok)};const db=$("#dayb");if(db)db.onclick=()=>{const t=new Date(E.jour.date+"T12:00"),iso=n=>{const d=new Date(t);d.setDate(d.getDate()-n);return d.toISOString().slice(0,10)};
  openSheet("Voir un autre jour",`<div class="card list"><button class="lr tap" data-dv="${iso(1)}"><span>Hier</span><b>${fd(iso(1))}</b></button><button class="lr tap" data-dv="${iso(2)}"><span>Avant-hier</span><b>${fd(iso(2))}</b></button></div><label class="dayin">Autre date<input type="date" id="dayp" max="${E.jour.date}"></label>`);
- $$("[data-dv]").forEach(b=>b.onclick=()=>dayView(b.dataset.dv));const dp=$("#dayp");if(dp)dp.onchange=()=>{if(dp.value)dayView(dp.value)}};const z0=$("#show0");if(z0)z0.onclick=()=>{window.SHOW0=true;render()};$$("[data-mdl]").forEach(b=>b.onclick=()=>modelDetail(b.dataset.mdl));{const k=$("#skbtn");if(k)k.onclick=()=>stockSheet()}$$("[data-cat]").forEach(b=>b.onclick=()=>catDetail(b.dataset.cat,b.dataset.ck));const pd=$("#pdfm");if(pd)pd.onclick=pdfSheet;const cx=$("#csvx");if(cx)cx.onclick=csvSheet;$$("[data-xop]").forEach(b=>b.onclick=async()=>{const o=OPS.find(x=>x.cid===b.dataset.xop);if(!o)return;const r=await ask("Annuler « "+o.lib+" » ("+fmtN(o.m)+" Ar) ? La caisse l'enregistrera comme annulée, avec votre motif.","Annuler l'opération","Motif de l'annulation (obligatoire)");if(!r)return;await sendCmd({type:"annulation",id:"o_t"+o.cid,motif:r===true?"":r});o.annule=true;localStorage.setItem("dg_ops",JSON.stringify(OPS));render();toast(navigator.onLine?"Annulation envoyée à la caisse":"Annulation enregistrée : elle partira au retour du réseau",3500)});if(TAB==="dettes"&&DF==="payees")fillPayees();$$("[data-day]").forEach(b=>b.onclick=()=>dayDetail(b.dataset.day));$$("[data-op]").forEach(b=>b.onclick=()=>opForm(b.dataset.op));$$("[data-go]").forEach(b=>b.onclick=()=>{TAB=b.dataset.go;render()});
+ $$("[data-dv]").forEach(b=>b.onclick=()=>dayView(b.dataset.dv));const dp=$("#dayp");if(dp)dp.onchange=()=>{if(dp.value)dayView(dp.value)}};const z0=$("#show0");if(z0)z0.onclick=()=>{window.SHOW0=true;render()};$$("[data-mdl]").forEach(b=>b.onclick=()=>modelDetail(b.dataset.mdl));$$("[data-gr]").forEach(b=>b.onclick=()=>{GR=+b.dataset.gr;try{localStorage.setItem("dg_gr",GR)}catch(e){}render()});{const k=$("#skbtn");if(k)k.onclick=()=>stockSheet()}$$("[data-cat]").forEach(b=>b.onclick=()=>catDetail(b.dataset.cat,b.dataset.ck));const pd=$("#pdfm");if(pd)pd.onclick=pdfSheet;const cx=$("#csvx");if(cx)cx.onclick=csvSheet;$$("[data-xop]").forEach(b=>b.onclick=async()=>{const o=OPS.find(x=>x.cid===b.dataset.xop);if(!o)return;const r=await ask("Annuler « "+o.lib+" » ("+fmtN(o.m)+" Ar) ? La caisse l'enregistrera comme annulée, avec votre motif.","Annuler l'opération","Motif de l'annulation (obligatoire)");if(!r)return;await sendCmd({type:"annulation",id:"o_t"+o.cid,motif:r===true?"":r});o.annule=true;localStorage.setItem("dg_ops",JSON.stringify(OPS));render();toast(navigator.onLine?"Annulation envoyée à la caisse":"Annulation enregistrée : elle partira au retour du réseau",3500)});if(TAB==="dettes"&&DF==="payees")fillPayees();$$("[data-day]").forEach(b=>b.onclick=()=>dayDetail(b.dataset.day));$$("[data-op]").forEach(b=>b.onclick=()=>opForm(b.dataset.op));$$("[data-go]").forEach(b=>b.onclick=()=>{TAB=b.dataset.go;render()});
  $$("[data-acc]").forEach(b=>b.onclick=()=>decide(b.dataset.acc,"accepte"));$$("[data-ref]").forEach(b=>b.onclick=()=>decide(b.dataset.ref,"refuse"));
  const s=$("#sendm");if(s)s.onclick=async()=>{const t=$("#msg").value.trim();if(t.length<2)return;await sendCmd({type:"message",texte:t});$("#msg").value="";toast(navigator.onLine?"Message envoyé":"Message enregistré : envoyé dès le retour du réseau")};
  $$("#app [data-sh]").forEach(b=>b.onclick=()=>showSheet(b.dataset.sh));$$("#app [data-tk]").forEach(b=>b.onclick=()=>showTicket(b.dataset.tk));
