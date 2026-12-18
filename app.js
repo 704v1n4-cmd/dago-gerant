@@ -5,7 +5,7 @@
    Hors ligne : affiche les dernières données reçues.
    ===================================================================== */
 "use strict";
-const APP_VERSION="3.63 · 18/12";
+const APP_VERSION="3.64 · 18/12";
 const $=(s,r)=>(r||document).querySelector(s),$$=(s,r)=>[...(r||document).querySelectorAll(s)];
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmtN=n=>Math.round(Number(n)||0).toLocaleString("fr-FR").replace(/ | /g," ");
@@ -262,11 +262,13 @@ function vAnalyses(){const S=E&&E.stats;if(!S)return`<h2>Analyses</h2><section c
  if(E.mois.m!==new Date().toISOString().slice(0,7))return"";
  const bar=(v,max,cls)=>`<span class="bt ${cls||"a"}"><i style="width:${Math.max(2,Math.round(v*100/Math.max(1,max)))}%"></i></span>`;
  // stock qui dort
- const D=S.dort.filter(x=>x[2]>=30),Dv=D.reduce((a,x)=>a+x[3],0),B=[[90,"+90 j"],[60,"60–90 j"],[30,"30–60 j"]].map(([a,l],i,A)=>{const lo=a,hi=i?A[i-1][0]:1e9,R=S.dort.filter(x=>x[2]>=lo&&x[2]<hi);return[l,R.reduce((s,x)=>s+x[1],0),R.reduce((s,x)=>s+x[3],0)]});
- const dort=`<section class="card" aria-label="Stock qui dort"><div class="ct"><b>Stock qui dort</b><span class="sm mute">scooters</span></div>
+ /* « dort » = jours sans vente de ce modèle (depuis la dernière vente, ou depuis l'entrée en stock s'il n'a jamais été vendu) */
+ const SD=S.dort.map(x=>{const j=x[4]==null?x[2]:Math.min(x[2],x[4]);return[x[0],x[1],j,x[3],x[4],x[2]]}).sort((a,b)=>b[2]-a[2]||b[3]-a[3]);
+ const D=SD.filter(x=>x[2]>=30),Dv=D.reduce((a,x)=>a+x[3],0),B=[[90,"+90 j"],[60,"60–90 j"],[30,"30–60 j"]].map(([a,l],i,A)=>{const lo=a,hi=i?A[i-1][0]:1e9,R=SD.filter(x=>x[2]>=lo&&x[2]<hi);return[l,R.reduce((s,x)=>s+x[1],0),R.reduce((s,x)=>s+x[3],0)]});
+ const dort=`<section class="card" aria-label="Stock qui dort"><div class="ct"><b>Stock qui dort</b><span class="sm mute">scooters sans vente</span></div>
  ${D.length?`<div class="mkg">${B.map(([l,n,v])=>`<div class="mk"><span>${l}</span><b>${n}</b><small>${fmtM(v)}</small></div>`).join("")}<div class="mk"><span>Argent bloqué</span><b>${fmtM(Dv)}</b><small>${fmg(Dv)}</small></div></div>
- <div class="list">${D.slice(0,8).map(([n,q,a,v,lv])=>`<div class="li"><span class="grow">${esc(n)}<small class="${a>=90?"red":a>=60?"amb":"mute"}">${a} jours en stock · ${lv==null?"jamais vendu":"dernière vente il y a "+lv+" j"}</small></span><b>${q}<small class="mute"> · ${fmtM(v)}</small></b></div>`).join("")}</div>
- <p class="s" style="margin:8px 0 0">À mettre en avant ou en promo en premier.</p>`:`<p class="mute" style="margin:0">Aucun scooter en stock depuis plus de 30 jours.</p>`}</section>`;
+ <div class="list">${D.slice(0,8).map(([n,q,a,v,lv,ae])=>`<div class="li"><span class="grow">${esc(n)}<small class="${a>=90?"red":a>=60?"amb":"mute"}">${lv==null?"jamais vendu · en stock depuis "+ae+" jours":"aucune vente depuis "+lv+" jours"}</small></span><span class="rv"><b>${q} en stock</b><small class="mute">${fmtM(v)}</small></span></div>`).join("")}</div>
+ <p class="s" style="margin:8px 0 0">À mettre en avant ou en promo en premier.</p>`:`<p class="mute" style="margin:0">Tous les modèles en stock se sont vendus dans les 30 derniers jours.</p>`}</section>`;
  // marge par catégorie
  const C=S.cat,mx=Math.max(1,...C.map(c=>c[1]));
  const cat=`<section class="card" aria-label="Marge par catégorie"><div class="ct"><b>Marge par catégorie</b><span class="sm mute">ce mois</span></div><div class="list">${C.length?"":`<p class="mute" style="margin:0">Aucune vente ce mois.</p>`}${C.map(([k,ca,mg,cv])=>{const tx=cv?Math.round(mg*100/cv):null;return`<div class="li col"><div class="t"><span>${esc(k.replace(/^Vente /,""))}</span><b class="${mg<0?"red":""}">${cv?fmtM(mg):"—"}</b></div>${bar(ca,mx)}<small class="${mg<0?"red":"mute"}">ventes ${fmtM(ca)}${tx!=null?` · marge ${tx} %`:" · coût d'achat non renseigné"}${cv&&cv<ca*.9?` · calculée sur ${Math.round(cv*100/ca)} % des ventes`:""}${mg<0?" · vendu à perte":""}</small></div>`}).join("")}</div></section>`;
